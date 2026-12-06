@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.wrangler/
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+*.db
+*.sqlite
+*.sqlite3
+import.generated.sql
+diagnostic.generated.sql
+scripts/charge/dernier-rapport.json
+.claude/

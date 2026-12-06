@@ -1,0 +1,24 @@
+{
+  "name": "@asofaso/api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "migrate:local": "wrangler d1 migrations apply asofaso-db --local",
+    "seed:local": "wrangler d1 execute asofaso-db --local --file=../../packages/db/seed.sql",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@asofaso/core": "^0.0.1",
+    "@asofaso/db": "^0.0.1",
+    "@asofaso/shared": "^0.0.1",
+    "hono": "^4.13.23",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241106.0",
+    "typescript": "^5.6.3",
+    "wrangler": "^4.171.0"
+  }
+}

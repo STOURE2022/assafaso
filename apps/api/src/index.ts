@@ -1,0 +1,72 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { csrf } from "hono/csrf";
+import { secureHeaders } from "hono/secure-headers";
+import { sessionMiddleware } from "./middleware/session";
+import { sessionMembreMiddleware } from "./middleware/sessionMembre";
+import auth from "./routes/auth";
+import membreRouter from "./routes/membre";
+import moi from "./routes/moi";
+import parametres from "./routes/parametres";
+import audit from "./routes/audit";
+import preferences from "./routes/preferences";
+import importRouter from "./routes/import";
+import comptesRouter from "./routes/comptes";
+import paiementsRouter from "./routes/paiements";
+import tableauDeBordRouter from "./routes/tableauDeBord";
+import exportsRouter from "./routes/exports";
+import relancesRouter from "./routes/relances";
+import recusRouter from "./routes/recus";
+import notificationsRouter from "./routes/notifications";
+import diagnosticsRouter from "./routes/diagnostics";
+import dossiersDecesRouter from "./routes/dossiersDeces";
+import assembleesRouter from "./routes/assemblees";
+import cagnottesRouter from "./routes/cagnottes";
+import demandesPersonnesRouter from "./routes/demandesPersonnes";
+import { createDb } from "@asofaso/db";
+import { genererResumeQuotidien } from "./lib/notifications";
+import type { Env, Variables } from "./types";
+
+const app = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+const ORIGINES_AUTORISEES = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8787"];
+
+app.use("*", secureHeaders());
+app.use("/api/*", cors({ origin: ORIGINES_AUTORISEES, credentials: true }));
+app.use("/api/*", csrf({ origin: ORIGINES_AUTORISEES }));
+app.use("/api/*", sessionMiddleware);
+app.use("/api/membre/*", sessionMembreMiddleware);
+
+app.get("/api/sante", (c) => c.json({ ok: true, heure: new Date().toISOString() }));
+
+app.route("/api/auth", auth);
+app.route("/api/membre", membreRouter);
+app.route("/api/moi", moi);
+app.route("/api/parametres", parametres);
+app.route("/api/audit", audit);
+app.route("/api/preferences", preferences);
+app.route("/api/import", importRouter);
+app.route("/api/comptes", comptesRouter);
+app.route("/api/paiements", paiementsRouter);
+app.route("/api/tableau-de-bord", tableauDeBordRouter);
+app.route("/api/exports", exportsRouter);
+app.route("/api/relances", relancesRouter);
+app.route("/api/recus", recusRouter);
+app.route("/api/notifications", notificationsRouter);
+app.route("/api/diagnostics", diagnosticsRouter);
+app.route("/api/dossiers-deces", dossiersDecesRouter);
+app.route("/api/assemblees", assembleesRouter);
+app.route("/api/cagnottes", cagnottesRouter);
+app.route("/api/demandes-personnes", demandesPersonnesRouter);
+
+export default {
+  fetch: app.fetch,
+  // Résumé quotidien (section 4) : comptes à relancer, remises à déposer,
+  // espèces âgées — voir apps/api/src/lib/notifications.ts. Horaire en UTC
+  // (06:00 UTC ≈ 07:00/08:00 à Paris selon l'heure d'été ou d'hiver, non
+  // corrigé ici) ; wrangler.toml porte l'horaire réel.
+  async scheduled(_event: ScheduledEvent, env: Env) {
+    const db = createDb(env.DB);
+    await genererResumeQuotidien(db, env.DB);
+  },
+};

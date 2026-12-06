@@ -1,0 +1,88 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+:root {
+  /* Indique au navigateur le thème des contrôles natifs (menus déroulants,
+     cases à cocher, barres de défilement) : sans ceci, un <select> en thème
+     sombre garde un texte clair sur un popup de liste resté blanc — illisible. */
+  color-scheme: light;
+  --color-bg: #fafaf9;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f3ee;
+  --color-border: #e5e3de;
+  --color-text: #1f2421;
+  --color-text-muted: #5b6460;
+  --color-primary: #0f6e5d;
+  --color-primary-dark: #0b5747;
+  --color-success: #16794f;
+  --color-success-bg: #e7f5ee;
+  --color-warning: #b45309;
+  --color-warning-bg: #fef3e2;
+  --color-danger: #b42318;
+  --color-danger-bg: #feeceb;
+  --color-neutral: #6b7280;
+  --color-neutral-bg: #f1f1ef;
+  --border-weight: 1px;
+  --font-scale: 16px;
+  /* Palette de visualisation (compétence dataviz) : slots catégoriels 1 et 2. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+}
+
+:root[data-theme="sombre"] {
+  color-scheme: dark;
+  --color-bg: #171916;
+  --color-surface: #20231f;
+  --color-surface-2: #262924;
+  --color-border: #34372f;
+  --color-text: #f4f3ef;
+  --color-text-muted: #a9aea5;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  /*
+   * Ces 4 fonds n'étaient définis qu'en clair : en thème sombre, --color-text
+   * et --color-text-muted basculent en couleurs claires (ci-dessus) pour
+   * contraster avec un fond sombre — mais un fond resté clair (une case
+   * "Simulation", "Réussite", etc.) rendait alors ce texte quasi invisible
+   * (texte clair sur fond clair). On fonce ces fonds pour le thème sombre afin
+   * que le texte clair hérité du reste de la page redevienne lisible dessus.
+   */
+  --color-success-bg: #15321f;
+  --color-warning-bg: #3a2a12;
+  --color-danger-bg: #3a1a16;
+  --color-neutral-bg: #2a2d28;
+  /* Les couleurs d'accent (texte des badges/encarts ci-dessus) sont aussi
+     éclaircies : les teintes claires d'origine, pensées pour un fond clair,
+     manquaient de contraste sur ces fonds désormais sombres. */
+  --color-success: #4ec98c;
+  --color-warning: #e2983f;
+  --color-danger: #ea6a5e;
+  --color-neutral: #9aa1a8;
+}
+
+:root[data-contraste="renforce"] {
+  --color-border: #000000;
+  --border-weight: 2px;
+}
+
+html,
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-scale);
+}
+
+a {
+  color: var(--color-primary);
+}
+
+/* Filet de sécurité derrière color-scheme ci-dessus : certains navigateurs ne
+   stylent pas entièrement le popup natif du <select> d'après color-scheme
+   seul — ces règles forcent un contraste correct quel que soit le thème. */
+select,
+select option {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}

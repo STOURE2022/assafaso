@@ -1,0 +1,19 @@
+{
+  "name": "@asofaso/charge",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "charge": "tsx src/run.ts"
+  },
+  "dependencies": {
+    "@asofaso/core": "^0.0.1",
+    "better-sqlite3": "^11.8.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.3"
+  }
+}

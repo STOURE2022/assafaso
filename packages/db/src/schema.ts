@@ -1,0 +1,506 @@
+/**
+ * Schéma D1 (SQLite). Montants en centimes, dates en texte ISO (toujours fournies
+ * par l'application, jamais par un défaut SQL, pour garantir un format comparable
+ * partout).
+ */
+import { type AnySQLiteColumn, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+
+export const utilisateurs = sqliteTable(
+  "utilisateurs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    email: text("email").notNull(),
+    nom: text("nom").notNull(),
+    role: text("role", {
+      enum: ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule"],
+    }).notNull(),
+    actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [unique("uq_utilisateurs_email").on(t.email)]
+);
+
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    utilisateurId: integer("utilisateur_id")
+      .notNull()
+      .references(() => utilisateurs.id),
+    expireLe: text("expire_le").notNull(),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_sessions_utilisateur").on(t.utilisateurId)]
+);
+
+export const codesConnexion = sqliteTable(
+  "codes_connexion",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    email: text("email").notNull(),
+    codeHache: text("code_hache").notNull(),
+    expireLe: text("expire_le").notNull(),
+    utilise: integer("utilise", { mode: "boolean" }).notNull().default(false),
+    tentatives: integer("tentatives").notNull().default(0),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_codes_connexion_email").on(t.email)]
+);
+
+export const parametresAssociation = sqliteTable("parametres_association", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nomAssociation: text("nom_association").notNull().default("ASOFASO"),
+  iban: text("iban"),
+  bic: text("bic"),
+  titulaireCompte: text("titulaire_compte"),
+  numeroWero: text("numero_wero"),
+  tarifFamille: integer("tarif_famille").notNull().default(1000),
+  tarifIndividuel: integer("tarif_individuel").notNull().default(1000),
+  fraisAdhesionStandard: integer("frais_adhesion_standard").notNull().default(12000),
+  jourLimite: integer("jour_limite").notNull().default(10),
+  debutSuivi: text("debut_suivi").notNull().default("2024-01-01"),
+  ageLimiteFamille: integer("age_limite_famille").notNull().default(65),
+  delaiMinRelanceJours: integer("delai_min_relance_jours").notNull().default(14),
+  seuilNiveau1: integer("seuil_niveau1").notNull().default(1),
+  seuilNiveau2: integer("seuil_niveau2").notNull().default(2),
+  seuilNiveau3: integer("seuil_niveau3").notNull().default(4),
+  seuilNiveau4: integer("seuil_niveau4").notNull().default(6),
+  modeleRelanceNiveau1: text("modele_relance_niveau1"),
+  modeleRelanceNiveau2: text("modele_relance_niveau2"),
+  modeleRelanceNiveau3: text("modele_relance_niveau3"),
+  modeleRelanceNiveau4: text("modele_relance_niveau4"),
+  envoiAutomatique: integer("envoi_automatique", { mode: "boolean" }).notNull().default(false),
+  signatureTresorier: text("signature_tresorier"),
+  modifieLe: text("modifie_le").notNull(),
+  modifiePar: integer("modifie_par").references(() => utilisateurs.id),
+});
+
+export const tarifsHistorique = sqliteTable(
+  "tarifs_historique",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    periodeDebut: text("periode_debut").notNull(),
+    periodeFin: text("periode_fin"),
+    tarifFamille: integer("tarif_famille").notNull(),
+    tarifIndividuel: integer("tarif_individuel").notNull(),
+    modifiePar: integer("modifie_par").references(() => utilisateurs.id),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_tarifs_historique_periode").on(t.periodeDebut)]
+);
+
+export const journalAudit = sqliteTable(
+  "journal_audit",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    utilisateurId: integer("utilisateur_id").references(() => utilisateurs.id),
+    action: text("action").notNull(),
+    cible: text("cible"),
+    details: text("details"),
+    date: text("date").notNull(),
+  },
+  (t) => [index("idx_journal_audit_date").on(t.date)]
+);
+
+/** Préférences d'affichage (section 5.12.2) : mémorisées par utilisateur. */
+export const preferencesAffichage = sqliteTable("preferences_affichage", {
+  utilisateurId: integer("utilisateur_id")
+    .primaryKey()
+    .references(() => utilisateurs.id),
+  theme: text("theme", { enum: ["clair", "sombre", "auto"] }).notNull().default("auto"),
+  tailleTexte: text("taille_texte", { enum: ["petite", "normale", "grande"] }).notNull().default("normale"),
+  contraste: integer("contraste", { mode: "boolean" }).notNull().default(false),
+  modifieLe: text("modifie_le").notNull(),
+});
+
+/**
+ * Jalon M1 : comptes, personnes, paiements — reconstruits depuis les deux classeurs
+ * réels (COTISATION ASOFASO.xlsx, LISTING ADHERENTS ASOFASO.xlsx) par le pipeline
+ * d'import (scripts/import).
+ */
+export const comptes = sqliteTable(
+  "comptes",
+  {
+    numero: integer("numero").primaryKey(),
+    nomPayeur: text("nom_payeur").notNull(),
+    prenomsPayeur: text("prenoms_payeur").notNull(),
+    formule: text("formule", { enum: ["Famille", "Individuel"] }).notNull(),
+    statut: text("statut", { enum: ["Actif", "Abandon", "Décédé", "Exclu"] }).notNull().default("Actif"),
+    debutCotisation: text("debut_cotisation").notNull(),
+    finCotisation: text("fin_cotisation"),
+    fraisAdhesionDus: integer("frais_adhesion_dus").notNull().default(12000),
+    // Dernier niveau de relance notifié (résumé quotidien, jalon M8) : permet de
+    // détecter un passage à un niveau supérieur sans notifier à chaque exécution.
+    dernierNiveauNotifie: integer("dernier_niveau_notifie").notNull().default(0),
+    telephone: text("telephone"),
+    email: text("email"),
+    canalPrefere: text("canal_prefere", { enum: ["WhatsApp", "E-mail", "SMS", "Telephone"] }),
+    consentementService: integer("consentement_service", { mode: "boolean" }).notNull().default(true),
+    consentementAnnonces: integer("consentement_annonces", { mode: "boolean" }).notNull().default(false),
+    remarque: text("remarque"),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_comptes_statut").on(t.statut), index("idx_comptes_formule").on(t.formule)]
+);
+
+export const personnes = sqliteTable(
+  "personnes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    role: text("role", { enum: ["Titulaire", "Personne à charge"] }).notNull(),
+    sexe: text("sexe"),
+    nom: text("nom").notNull(),
+    prenom: text("prenom").notNull(),
+    dateEntree: text("date_entree"),
+    dateNaissance: text("date_naissance"),
+    pays: text("pays"),
+    dateDeces: text("date_deces"),
+    obsequesRapatriement: text("obseques_rapatriement"),
+  },
+  (t) => [index("idx_personnes_compte").on(t.compteNumero)]
+);
+
+/** Remise en banque (section 5.13) : dépôt des espèces encaissées. */
+export const remisesBanque = sqliteTable("remises_banque", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  date: text("date").notNull(),
+  montant: integer("montant").notNull(),
+  totalPaiements: integer("total_paiements").notNull(),
+  ecartMotif: text("ecart_motif"),
+  deposePar: integer("depose_par").references(() => utilisateurs.id),
+  note: text("note"),
+  creeLe: text("cree_le").notNull(),
+});
+
+export const paiements = sqliteTable(
+  "paiements",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    datePaiement: text("date_paiement"),
+    type: text("type", { enum: ["Cotisation", "Adhesion", "Autre"] }).notNull(),
+    moisConcerne: text("mois_concerne"),
+    montant: integer("montant").notNull(),
+    mode: text("mode", { enum: ["Especes", "Virement", "Wero", "Cheque", "Carte", "Autre"] }).notNull(),
+    note: text("note"),
+    origine: text("origine", {
+      enum: ["saisie", "import", "en_ligne", "releve_bancaire", "declare_membre"],
+    }).notNull(),
+    statut: text("statut", {
+      enum: ["en_attente_validation", "valide", "refuse", "annule"],
+    })
+      .notNull()
+      .default("valide"),
+    motifAnnulation: text("motif_annulation"),
+    saisiPar: integer("saisi_par").references(() => utilisateurs.id),
+    validePar: integer("valide_par").references(() => utilisateurs.id),
+    remiseId: integer("remise_id").references(() => remisesBanque.id),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [
+    index("idx_paiements_compte").on(t.compteNumero),
+    index("idx_paiements_mois").on(t.moisConcerne),
+    index("idx_paiements_statut").on(t.statut),
+    index("idx_paiements_remise").on(t.remiseId),
+  ]
+);
+
+/**
+ * Résultats du test de charge (jalon M10) : exécuté par `scripts/charge`
+ * (jamais sur les données réelles — jeu simulé dans une base SQLite séparée),
+ * et appliqué ici via un fichier SQL généré, comme `scripts/import`. Une ligne
+ * par exécution ; l'écran Diagnostics affiche la plus récente.
+ */
+export const diagnosticsRapports = sqliteTable("diagnostics_rapports", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nbComptes: integer("nb_comptes").notNull(),
+  nbPaiements: integer("nb_paiements").notNull(),
+  resultatsJson: text("resultats_json").notNull(),
+  creeLe: text("cree_le").notNull(),
+});
+
+/**
+ * Assemblées (jalon M13, Phase 2, domaine "assemblees" — Administrateur et
+ * Secrétaire en écriture, Trésorier et Lecture seule en lecture, Comptable
+ * sans accès, section 3).
+ */
+export const assemblees = sqliteTable("assemblees", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  titre: text("titre").notNull(),
+  date: text("date").notNull(),
+  lieu: text("lieu"),
+  statut: text("statut", { enum: ["Planifiée", "Tenue", "Annulée"] }).notNull().default("Planifiée"),
+  compteRendu: text("compte_rendu"),
+  creePar: integer("cree_par").references(() => utilisateurs.id),
+  creeLe: text("cree_le").notNull(),
+  modifieLe: text("modifie_le"),
+});
+
+export const assembleesOrdreDuJour = sqliteTable(
+  "assemblees_ordre_du_jour",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    assembleeId: integer("assemblee_id")
+      .notNull()
+      .references(() => assemblees.id),
+    ordre: integer("ordre").notNull(),
+    texte: text("texte").notNull(),
+  },
+  (t) => [index("idx_assemblees_odj_assemblee").on(t.assembleeId)]
+);
+
+export const assembleesPresences = sqliteTable(
+  "assemblees_presences",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    assembleeId: integer("assemblee_id")
+      .notNull()
+      .references(() => assemblees.id),
+    nom: text("nom").notNull(),
+    compteNumero: integer("compte_numero").references(() => comptes.numero),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_assemblees_presences_assemblee").on(t.assembleeId)]
+);
+
+/**
+ * Cagnottes de solidarité (jalon M14, Phase 2, domaine "cagnottes" —
+ * Administrateur et Trésorier en écriture, Secrétaire et Comptable en lecture,
+ * Lecture seule sans aucun accès, section 3). Lien optionnel vers un dossier de
+ * décès ; les contributions sont toujours saisies manuellement après
+ * encaissement réel (espèces, virement…), jamais de paiement en ligne.
+ */
+export const cagnottes = sqliteTable("cagnottes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  titre: text("titre").notNull(),
+  description: text("description"),
+  objectif: integer("objectif"),
+  statut: text("statut", { enum: ["Ouverte", "Clôturée"] }).notNull().default("Ouverte"),
+  dossierDecesId: integer("dossier_deces_id").references(() => dossiersDeces.id),
+  creePar: integer("cree_par").references(() => utilisateurs.id),
+  creeLe: text("cree_le").notNull(),
+  modifieLe: text("modifie_le"),
+});
+
+export const cagnottesContributions = sqliteTable(
+  "cagnottes_contributions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    cagnotteId: integer("cagnotte_id")
+      .notNull()
+      .references(() => cagnottes.id),
+    nom: text("nom").notNull(),
+    compteNumero: integer("compte_numero").references(() => comptes.numero),
+    montant: integer("montant").notNull(),
+    mode: text("mode", { enum: ["Especes", "Virement", "Wero", "Cheque", "Carte", "Autre"] }).notNull(),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_cagnottes_contributions_cagnotte").on(t.cagnotteId)]
+);
+
+/**
+ * Dossiers de décès (jalon M12, Phase 2, domaine "dossiers_deces" — Administrateur
+ * et Secrétaire uniquement, section 3). Un dossier par personne décédée ; son
+ * statut est indépendant de celui du compte lié — clôturer le dossier ne
+ * clôture jamais le compte automatiquement (action séparée et volontaire).
+ */
+export const dossiersDeces = sqliteTable(
+  "dossiers_deces",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    personneId: integer("personne_id")
+      .notNull()
+      .references(() => personnes.id),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    statut: text("statut", { enum: ["Ouvert", "En cours", "Clôturé"] }).notNull().default("Ouvert"),
+    obseques: text("obseques"),
+    creePar: integer("cree_par").references(() => utilisateurs.id),
+    creeLe: text("cree_le").notNull(),
+    modifieLe: text("modifie_le"),
+  },
+  (t) => [unique("uq_dossiers_deces_personne").on(t.personneId), index("idx_dossiers_deces_compte").on(t.compteNumero)]
+);
+
+export const dossiersDecesNotes = sqliteTable(
+  "dossiers_deces_notes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    dossierId: integer("dossier_id")
+      .notNull()
+      .references(() => dossiersDeces.id),
+    texte: text("texte").notNull(),
+    auteurId: integer("auteur_id").references(() => utilisateurs.id),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_dossiers_deces_notes_dossier").on(t.dossierId)]
+);
+
+/**
+ * Espace adhérent (jalon M11, Phase 2) : authentification séparée de celle du
+ * personnel — lien à usage unique envoyé par e-mail, rattaché à un compte
+ * (`comptes.numero`), jamais à un `utilisateurs` (personnel). Mêmes principes
+ * que `codes_connexion`/`sessions` : jeton haché, expiration courte, anti-énumération.
+ */
+export const codesConnexionMembre = sqliteTable(
+  "codes_connexion_membre",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    jetonHache: text("jeton_hache").notNull(),
+    expireLe: text("expire_le").notNull(),
+    utilise: integer("utilise", { mode: "boolean" }).notNull().default(false),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_codes_connexion_membre_compte").on(t.compteNumero), index("idx_codes_connexion_membre_jeton").on(t.jetonHache)]
+);
+
+export const sessionsMembre = sqliteTable(
+  "sessions_membre",
+  {
+    id: text("id").primaryKey(),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    expireLe: text("expire_le").notNull(),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_sessions_membre_compte").on(t.compteNumero)]
+);
+
+/**
+ * Notifications (jalon M8) : un centre de notifications personnel (cloche),
+ * interrogé par le navigateur toutes les 30-60 s — pas de flux permanent.
+ * Les 6 catégories sont fixées par le cahier des charges ; l'éligibilité par
+ * rôle est gérée côté code (apps/api/src/lib/notifications.ts), pas en base.
+ */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    utilisateurId: integer("utilisateur_id")
+      .notNull()
+      .references(() => utilisateurs.id),
+    categorie: text("categorie", {
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise"],
+    }).notNull(),
+    titre: text("titre").notNull(),
+    message: text("message"),
+    lien: text("lien"),
+    lu: integer("lu", { mode: "boolean" }).notNull().default(false),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_notifications_utilisateur_lu").on(t.utilisateurId, t.lu), index("idx_notifications_cree_le").on(t.creeLe)]
+);
+
+/** Préférences de notification par catégorie et par canal (jalon M8). */
+export const preferencesNotification = sqliteTable(
+  "preferences_notification",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    utilisateurId: integer("utilisateur_id")
+      .notNull()
+      .references(() => utilisateurs.id),
+    categorie: text("categorie", {
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise"],
+    }).notNull(),
+    dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
+    push: integer("push", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [unique("uq_preferences_notification_utilisateur_categorie").on(t.utilisateurId, t.categorie)]
+);
+
+/**
+ * Reçus PDF (section 5.4/6, jalon M7) : un reçu par paiement validé, généré
+ * automatiquement à la saisie (et à la demande pour les paiements plus anciens
+ * qui n'en avaient pas encore). Un paiement annulé n'efface jamais son reçu :
+ * un avoir distinct (type "Avoir") est émis et référence le reçu d'origine via
+ * `recuOrigineId`. Numérotation séquentielle annuelle (unique par `annee`+`sequence`).
+ */
+export const recus = sqliteTable(
+  "recus",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    numero: text("numero").notNull(),
+    annee: integer("annee").notNull(),
+    sequence: integer("sequence").notNull(),
+    type: text("type", { enum: ["Recu", "Avoir"] }).notNull().default("Recu"),
+    paiementId: integer("paiement_id")
+      .notNull()
+      .references(() => paiements.id),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    recuOrigineId: integer("recu_origine_id").references((): AnySQLiteColumn => recus.id),
+    montant: integer("montant").notNull(),
+    periodeLibelle: text("periode_libelle"),
+    cheminR2: text("chemin_r2").notNull(),
+    genereLe: text("genere_le").notNull(),
+    generePar: integer("genere_par").references(() => utilisateurs.id),
+  },
+  (t) => [
+    unique("uq_recus_numero").on(t.numero),
+    unique("uq_recus_annee_sequence").on(t.annee, t.sequence),
+    index("idx_recus_paiement").on(t.paiementId),
+    index("idx_recus_compte").on(t.compteNumero),
+  ]
+);
+
+/**
+ * Demandes d'ajout de personnes (jalon M16, Phase 2, domaine "demandes_personnes" —
+ * Administrateur, Trésorier et Secrétaire uniquement, section 3). Un adhérent en
+ * formule "Famille" propose un membre de sa famille depuis son espace ; la ligne
+ * `personnes` n'est créée qu'à la validation (jamais automatiquement). Un refus
+ * n'empêche pas une nouvelle demande ultérieure (pas de déduplication).
+ */
+export const demandesPersonnes = sqliteTable(
+  "demandes_personnes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    nom: text("nom").notNull(),
+    prenom: text("prenom").notNull(),
+    sexe: text("sexe"),
+    dateNaissance: text("date_naissance"),
+    pays: text("pays"),
+    documentCheminR2: text("document_chemin_r2"),
+    documentNomOriginal: text("document_nom_original"),
+    statut: text("statut", { enum: ["EnAttente", "Validee", "Refusee"] }).notNull().default("EnAttente"),
+    motifRefus: text("motif_refus"),
+    dateEntreeValidee: text("date_entree_validee"),
+    creeLe: text("cree_le").notNull(),
+    traiteLe: text("traite_le"),
+    traiteParUtilisateurId: integer("traite_par_utilisateur_id").references(() => utilisateurs.id),
+  },
+  (t) => [index("idx_demandes_personnes_compte").on(t.compteNumero)]
+);
+
+/** Journal des relances (section 5.2) : une ligne par relance manuelle consignée. */
+export const relances = sqliteTable(
+  "relances",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    niveau: integer("niveau").notNull(),
+    canal: text("canal", { enum: ["WhatsApp", "E-mail", "SMS", "Telephone"] }).notNull(),
+    message: text("message").notNull(),
+    resultat: text("resultat", { enum: ["envoye", "echec", "repondu"] }).notNull(),
+    commentaire: text("commentaire"),
+    creePar: integer("cree_par").references(() => utilisateurs.id),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_relances_compte").on(t.compteNumero), index("idx_relances_date").on(t.date)]
+);

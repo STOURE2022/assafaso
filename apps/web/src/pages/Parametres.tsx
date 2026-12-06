@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { api, ApiError } from "../lib/api";
+
+interface ParametresAssociation {
+  nomAssociation: string;
+  iban: string | null;
+  bic: string | null;
+  titulaireCompte: string | null;
+  numeroWero: string | null;
+  tarifFamille: number;
+  tarifIndividuel: number;
+  fraisAdhesionStandard: number;
+  jourLimite: number;
+  debutSuivi: string;
+  ageLimiteFamille: number;
+  delaiMinRelanceJours: number;
+  seuilNiveau1: number;
+  seuilNiveau2: number;
+  seuilNiveau3: number;
+  seuilNiveau4: number;
+  modeleRelanceNiveau1: string | null;
+}
+
+function euros(centimes: number): string {
+  return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
+
+export function Parametres() {
+  const [donnees, setDonnees] = useState<ParametresAssociation | null>(null);
+  const [brouillon, setBrouillon] = useState<ParametresAssociation | null>(null);
+  const [edition, setEdition] = useState(false);
+  const [enregistre, setEnregistre] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<ParametresAssociation>("/parametres")
+      .then(setDonnees)
+      .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }, []);
+
+  if (erreur) return <div className="text-sm text-[var(--color-danger)]">{erreur}</div>;
+  if (!donnees) return <div className="text-sm text-[var(--color-text-muted)]">Chargement…</div>;
+
+  async function enregistrer() {
+    if (!brouillon) return;
+    try {
+      const maj = await api<ParametresAssociation>("/parametres", { method: "PUT", body: JSON.stringify(brouillon) });
+      setDonnees(maj);
+      setEdition(false);
+      setEnregistre(true);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    }
+  }
+
+  return (
+    <div className="max-w-3xl flex flex-col gap-6">
+      <div className="flex justify-between items-center gap-3 flex-wrap">
+        <h1 className="text-2xl font-extrabold m-0">Paramètres</h1>
+        <Link to="/diagnostics" className="text-sm font-bold no-underline text-[var(--color-primary)]">
+          Diagnostics et capacité →
+        </Link>
+      </div>
+
+      <div className="bg-[var(--color-warning-bg)] border border-[var(--color-warning)] text-[var(--color-warning)] rounded-xl px-4 py-3.5 text-sm font-semibold">
+        ⚠ Valeurs de démonstration — à remplacer par les vraies coordonnées de l'association avant la mise en production.
+      </div>
+
+      {enregistre && (
+        <div className="bg-[var(--color-success-bg)] border border-[var(--color-success)] text-[var(--color-success)] rounded-xl px-4 py-3.5 text-sm font-semibold flex justify-between items-center">
+          <span>✓ Paramètres enregistrés.</span>
+          <button onClick={() => setEnregistre(false)} className="bg-transparent border-none text-[var(--color-success)] font-bold cursor-pointer">
+            Fermer
+          </button>
+        </div>
+      )}
+
+      <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="text-base font-extrabold m-0">Coordonnées de paiement de l'association</h2>
+        {!edition ? (
+          <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">IBAN</dt>
+            <dd className="font-semibold m-0">{donnees.iban}</dd>
+            <dt className="text-[var(--color-text-muted)]">BIC</dt>
+            <dd className="font-semibold m-0">{donnees.bic}</dd>
+            <dt className="text-[var(--color-text-muted)]">Titulaire du compte</dt>
+            <dd className="font-semibold m-0">{donnees.titulaireCompte}</dd>
+            <dt className="text-[var(--color-text-muted)]">Numéro Wero</dt>
+            <dd className="font-semibold m-0">{donnees.numeroWero}</dd>
+          </dl>
+        ) : (
+          <div className="flex flex-col gap-3 max-w-md">
+            <Input label="IBAN" value={brouillon?.iban ?? ""} onChange={(e) => setBrouillon((b) => (b ? { ...b, iban: e.target.value } : b))} />
+            <Input label="BIC" value={brouillon?.bic ?? ""} onChange={(e) => setBrouillon((b) => (b ? { ...b, bic: e.target.value } : b))} />
+            <Input
+              label="Titulaire du compte"
+              value={brouillon?.titulaireCompte ?? ""}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, titulaireCompte: e.target.value } : b))}
+            />
+            <Input
+              label="Numéro Wero"
+              value={brouillon?.numeroWero ?? ""}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, numeroWero: e.target.value } : b))}
+            />
+          </div>
+        )}
+      </section>
+
+      <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="text-base font-extrabold m-0">Tarifs et frais</h2>
+        <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+          <dt className="text-[var(--color-text-muted)]">Tarif mensuel Famille</dt>
+          <dd className="font-semibold m-0">{euros(donnees.tarifFamille)}</dd>
+          <dt className="text-[var(--color-text-muted)]">Tarif mensuel Individuel</dt>
+          <dd className="font-semibold m-0">{euros(donnees.tarifIndividuel)}</dd>
+          <dt className="text-[var(--color-text-muted)]">Frais d'adhésion standard</dt>
+          <dd className="font-semibold m-0">{euros(donnees.fraisAdhesionStandard)}</dd>
+          <dt className="text-[var(--color-text-muted)]">Jour limite de paiement</dt>
+          <dd className="font-semibold m-0">Le {donnees.jourLimite} du mois</dd>
+          <dt className="text-[var(--color-text-muted)]">Début du suivi</dt>
+          <dd className="font-semibold m-0">{donnees.debutSuivi}</dd>
+          <dt className="text-[var(--color-text-muted)]">Âge limite formule Famille</dt>
+          <dd className="font-semibold m-0">{donnees.ageLimiteFamille} ans</dd>
+        </dl>
+      </section>
+
+      <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="text-base font-extrabold m-0">Relances</h2>
+        <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+          <dt className="text-[var(--color-text-muted)]">Délai minimum entre deux relances</dt>
+          <dd className="font-semibold m-0">{donnees.delaiMinRelanceJours} jours</dd>
+          <dt className="text-[var(--color-text-muted)]">Niveau 1</dt>
+          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau1} mois de retard</dd>
+          <dt className="text-[var(--color-text-muted)]">Niveau 2</dt>
+          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau2} mois</dd>
+          <dt className="text-[var(--color-text-muted)]">Niveau 3</dt>
+          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau3} mois</dd>
+          <dt className="text-[var(--color-text-muted)]">Niveau 4</dt>
+          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau4} mois</dd>
+        </dl>
+        <div>
+          <div className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">Modèle — niveau 1</div>
+          <div className="bg-[var(--color-surface-2)] rounded-lg px-3.5 py-3 text-[13px] font-mono">{donnees.modeleRelanceNiveau1}</div>
+        </div>
+      </section>
+
+      <div className="flex justify-end gap-2.5 sticky bottom-4">
+        {!edition ? (
+          <Button
+            onClick={() => {
+              setBrouillon(donnees);
+              setEdition(true);
+              setEnregistre(false);
+            }}
+          >
+            Modifier
+          </Button>
+        ) : (
+          <>
+            <Button variante="secondaire" onClick={() => setEdition(false)}>
+              Annuler
+            </Button>
+            <Button onClick={enregistrer}>Enregistrer les modifications</Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

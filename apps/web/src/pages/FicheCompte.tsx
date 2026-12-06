@@ -1,0 +1,423 @@
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { api, ApiError } from "../lib/api";
+import type { Utilisateur } from "../hooks/useSession";
+
+interface Personne {
+  id: number;
+  role: string;
+  sexe: string | null;
+  nom: string;
+  prenom: string;
+  pays: string | null;
+  dateNaissance: string | null;
+  age: number | null;
+  dateDeces: string | null;
+  obsequesRapatriement: string | null;
+}
+
+interface PaiementLigne {
+  id: number;
+  type: string;
+  moisConcerne: string | null;
+  montant: number;
+  mode: string;
+  statut: string;
+  origine: string;
+}
+
+interface Detail {
+  moisRef: string;
+  tarif: number;
+  du: number;
+  paye: number;
+  resteCotisations: number;
+  adhesionDue: number;
+  adhesionPayee: number;
+  resteAdhesion: number;
+  resteTotal: number;
+  moisRetard: number;
+  statutLabel: string;
+  niveau: number;
+  tropPercu: number;
+}
+
+interface FicheCompteData {
+  numero: number;
+  nomPayeur: string;
+  prenomsPayeur: string;
+  formule: "Famille" | "Individuel";
+  statut: string;
+  debutCotisation: string;
+  finCotisation: string | null;
+  fraisAdhesionDus: number;
+  telephone: string | null;
+  email: string | null;
+  canalPrefere: string | null;
+  consentementService: boolean;
+  consentementAnnonces: boolean;
+  remarque: string | null;
+  detail: Detail;
+  personnes: Personne[];
+  paiements: PaiementLigne[];
+}
+
+function euros(centimes: number): string {
+  return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
+
+const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+
+function construireGrille(donnees: FicheCompteData, annee: number) {
+  return MOIS_LIBELLES.map((libelle, i) => {
+    const mois = `${annee}-${String(i + 1).padStart(2, "0")}-01`;
+    const paiement = donnees.paiements.find((p) => p.type === "Cotisation" && p.moisConcerne === mois && p.statut === "valide");
+    const dansPeriode = mois >= donnees.debutCotisation && (!donnees.finCotisation || mois <= donnees.finCotisation);
+    const atteint = mois <= donnees.detail.moisRef;
+
+    if (paiement) return { libelle, montant: euros(paiement.montant), bg: "var(--color-success-bg)", fg: "var(--color-success)" };
+    if (dansPeriode && atteint) return { libelle, montant: euros(donnees.detail.tarif), bg: "var(--color-danger-bg)", fg: "var(--color-danger)" };
+    return { libelle, montant: "·", bg: "var(--color-surface-2)", fg: "var(--color-text-muted)" };
+  });
+}
+
+export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
+  const { numero } = useParams();
+  const navigate = useNavigate();
+  const [donnees, setDonnees] = useState<FicheCompteData | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [annee, setAnnee] = useState(new Date().getFullYear());
+  const [editionCoordonnees, setEditionCoordonnees] = useState(false);
+  const [brouillon, setBrouillon] = useState<Partial<FicheCompteData>>({});
+  const [clotureOuverte, setClotureOuverte] = useState(false);
+  const [motifCloture, setMotifCloture] = useState("Abandon");
+  const [finClotureMois, setFinClotureMois] = useState("");
+  const [signalementOuvertId, setSignalementOuvertId] = useState<number | null>(null);
+  const [dateDecesSaisie, setDateDecesSaisie] = useState("");
+
+  const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
+  // Domaine "dossiers_deces" (section 3) : Administrateur et Secrétaire uniquement.
+  const peutGererDeces = utilisateur.role === "Administrateur" || utilisateur.role === "Secretaire";
+
+  useEffect(() => {
+    api<FicheCompteData>(`/comptes/${numero}`)
+      .then(setDonnees)
+      .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }, [numero]);
+
+  const grille = useMemo(() => (donnees ? construireGrille(donnees, annee) : []), [donnees, annee]);
+
+  if (erreur) return <div className="text-sm text-[var(--color-danger)]">{erreur}</div>;
+  if (!donnees) return <div className="text-sm text-[var(--color-text-muted)]">Chargement…</div>;
+
+  async function enregistrerCoordonnees() {
+    await api(`/comptes/${numero}`, { method: "PUT", body: JSON.stringify(brouillon) });
+    setDonnees({ ...donnees, ...brouillon } as FicheCompteData);
+    setEditionCoordonnees(false);
+  }
+
+  async function confirmerCloture() {
+    await api(`/comptes/${numero}/cloturer`, {
+      method: "POST",
+      body: JSON.stringify({ statut: motifCloture, finCotisation: finClotureMois ? `${finClotureMois}-01` : null }),
+    });
+    const maj = await api<FicheCompteData>(`/comptes/${numero}`);
+    setDonnees(maj);
+    setClotureOuverte(false);
+  }
+
+  async function reactiver() {
+    await api(`/comptes/${numero}/reactiver`, { method: "POST" });
+    const maj = await api<FicheCompteData>(`/comptes/${numero}`);
+    setDonnees(maj);
+  }
+
+  async function signalerDeces(personneId: number) {
+    if (!dateDecesSaisie) return;
+    await api("/dossiers-deces/signaler", { method: "POST", body: JSON.stringify({ personneId, dateDeces: dateDecesSaisie }) });
+    setSignalementOuvertId(null);
+    setDateDecesSaisie("");
+    const maj = await api<FicheCompteData>(`/comptes/${numero}`);
+    setDonnees(maj);
+  }
+
+  const estClos = donnees.statut !== "Actif";
+
+  return (
+    <div className="max-w-3xl flex flex-col gap-5">
+      <button onClick={() => navigate("/comptes")} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
+        ← Retour aux comptes
+      </button>
+
+      <div className="flex justify-between items-start gap-4 flex-wrap">
+        <div>
+          <div className="font-mono text-sm text-[var(--color-text-muted)]">N° {donnees.numero}</div>
+          <h1 className="text-2xl font-extrabold m-0 mt-0.5">
+            {donnees.nomPayeur} {donnees.prenomsPayeur}
+          </h1>
+          <div className="flex gap-2 mt-2 flex-wrap">
+            <Badge statut="neutre">{donnees.formule}</Badge>
+            <Badge statut={estClos ? "neutre" : donnees.detail.niveau === 0 ? "succes" : donnees.detail.niveau <= 2 ? "attention" : "danger"}>
+              {estClos ? `Compte clos (${donnees.statut})` : donnees.detail.statutLabel}
+            </Badge>
+          </div>
+        </div>
+        {peutEcrire && (
+          <div className="flex gap-2 flex-wrap">
+            {estClos ? (
+              <Button variante="secondaire" onClick={reactiver}>
+                Réactiver le compte
+              </Button>
+            ) : (
+              <Button variante="danger" onClick={() => setClotureOuverte(true)}>
+                Clôturer le compte
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {clotureOuverte && (
+        <div className="bg-[var(--color-danger-bg)] border border-[var(--color-danger)] rounded-2xl p-5">
+          <h2 className="text-base font-extrabold m-0 mb-2 text-[var(--color-danger)]">Clôturer le compte N° {donnees.numero} ?</h2>
+          <p className="text-sm m-0 mb-3.5">
+            Effet : le compte ne sera plus relancé ; son solde restera visible dans le rapport des comptes clos ; tout paiement reçu
+            au-delà du dernier mois couvert sera signalé comme trop-perçu. Réversible via « Réactiver le compte ».
+          </p>
+          <div className="flex gap-3 flex-wrap mb-3.5">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Motif
+              <select
+                value={motifCloture}
+                onChange={(e) => setMotifCloture(e.target.value)}
+                className="border border-[var(--color-border)] rounded-lg px-2.5 py-2"
+              >
+                <option value="Abandon">Abandon</option>
+                <option value="Décédé">Décès</option>
+                <option value="Exclu">Exclusion</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Dernier mois couvert
+              <input
+                type="month"
+                value={finClotureMois}
+                onChange={(e) => setFinClotureMois(e.target.value)}
+                className="border border-[var(--color-border)] rounded-lg px-2.5 py-2"
+              />
+            </label>
+          </div>
+          <div className="flex gap-2.5">
+            <Button variante="secondaire" onClick={() => setClotureOuverte(false)}>
+              Annuler
+            </Button>
+            <Button variante="danger" onClick={confirmerCloture}>
+              Confirmer la clôture
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
+          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Dû</div>
+          <div className="text-xl font-extrabold mt-1">{euros(donnees.detail.du)}</div>
+        </div>
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
+          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Payé</div>
+          <div className="text-xl font-extrabold mt-1">{euros(donnees.detail.paye)}</div>
+        </div>
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
+          <div className="text-xs font-semibold text-[var(--color-danger)]">Reste</div>
+          <div className="text-xl font-extrabold mt-1 text-[var(--color-danger)]">{euros(donnees.detail.resteTotal)}</div>
+        </div>
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
+          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Niveau de relance</div>
+          <div className="text-xl font-extrabold mt-1">{donnees.detail.niveau}</div>
+        </div>
+      </div>
+
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
+        <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+          <h2 className="text-base font-extrabold m-0">Grille annuelle</h2>
+          <select value={annee} onChange={(e) => setAnnee(Number(e.target.value))} className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1.5">
+            {[annee - 1, annee, annee + 1].map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+          {grille.map((m) => (
+            <div
+              key={m.libelle}
+              style={{ background: m.bg, color: m.fg }}
+              className="aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-bold gap-0.5"
+            >
+              <span>{m.libelle}</span>
+              <span>{m.montant}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
+        <h2 className="text-base font-extrabold m-0 mb-3">Personnes rattachées</h2>
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Rôle</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Nom</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Âge</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Pays</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Statut</th>
+              {peutGererDeces && <th className="py-1.5 border-b border-[var(--color-border)]"></th>}
+            </tr>
+          </thead>
+          <tbody>
+            {donnees.personnes.map((p) => (
+              <Fragment key={p.id}>
+                <tr>
+                  <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.role}</td>
+                  <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-semibold">
+                    {p.nom} {p.prenom}
+                  </td>
+                  <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.age ?? "—"}</td>
+                  <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.pays ?? "—"}</td>
+                  <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">
+                    {p.dateDeces ? <Badge statut="neutre">Décédé</Badge> : <Badge statut="succes">Vivant</Badge>}
+                  </td>
+                  {peutGererDeces && (
+                    <td className="py-1.5 border-b border-[var(--color-border)] text-right">
+                      {p.dateDeces ? (
+                        <a href={`/dossiers-deces?compte=${numero}`} className="text-xs font-bold text-[var(--color-primary)] no-underline">
+                          Voir le dossier →
+                        </a>
+                      ) : (
+                        <button
+                          onClick={() => setSignalementOuvertId(signalementOuvertId === p.id ? null : p.id)}
+                          className="text-xs font-bold text-[var(--color-danger)] bg-transparent border-none cursor-pointer"
+                        >
+                          Signaler un décès
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+                {signalementOuvertId === p.id && (
+                  <tr>
+                    <td colSpan={6} className="bg-[var(--color-danger-bg)] py-2.5 px-3 border-b border-[var(--color-border)]">
+                      <div className="flex gap-2.5 items-end flex-wrap">
+                        <label className="flex flex-col gap-1 text-xs font-semibold">
+                          Date de décès
+                          <input
+                            type="date"
+                            value={dateDecesSaisie}
+                            onChange={(e) => setDateDecesSaisie(e.target.value)}
+                            className="text-sm px-2.5 py-1.5 rounded-lg border border-[var(--color-border)]"
+                          />
+                        </label>
+                        <Button variante="secondaire" onClick={() => setSignalementOuvertId(null)}>
+                          Annuler
+                        </Button>
+                        <Button variante="danger" onClick={() => signalerDeces(p.id)} disabled={!dateDecesSaisie}>
+                          Confirmer et créer le dossier
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
+        <div className="flex justify-between items-center mb-3">
+          <h2 className="text-base font-extrabold m-0">Coordonnées</h2>
+          {peutEcrire && !editionCoordonnees && (
+            <button
+              onClick={() => {
+                setBrouillon(donnees);
+                setEditionCoordonnees(true);
+              }}
+              className="text-sm font-bold text-[var(--color-primary)] bg-transparent border-none cursor-pointer"
+            >
+              Modifier
+            </button>
+          )}
+        </div>
+        {!editionCoordonnees ? (
+          <dl className="grid grid-cols-[160px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">Téléphone</dt>
+            <dd className="font-semibold m-0">{donnees.telephone ?? "—"}</dd>
+            <dt className="text-[var(--color-text-muted)]">E-mail</dt>
+            <dd className="font-semibold m-0">{donnees.email ?? "—"}</dd>
+            <dt className="text-[var(--color-text-muted)]">Canal préféré</dt>
+            <dd className="font-semibold m-0">{donnees.canalPrefere ?? "—"}</dd>
+            <dt className="text-[var(--color-text-muted)]">Remarque</dt>
+            <dd className="font-semibold m-0">{donnees.remarque ?? "—"}</dd>
+          </dl>
+        ) : (
+          <div className="flex flex-col gap-3 max-w-md">
+            <Input
+              label="Téléphone"
+              value={brouillon.telephone ?? ""}
+              onChange={(e) => setBrouillon((b) => ({ ...b, telephone: e.target.value }))}
+            />
+            <Input label="E-mail" value={brouillon.email ?? ""} onChange={(e) => setBrouillon((b) => ({ ...b, email: e.target.value }))} />
+            <Input
+              label="Remarque"
+              value={brouillon.remarque ?? ""}
+              onChange={(e) => setBrouillon((b) => ({ ...b, remarque: e.target.value }))}
+            />
+            <div className="flex gap-2">
+              <Button variante="secondaire" onClick={() => setEditionCoordonnees(false)}>
+                Annuler
+              </Button>
+              <Button onClick={enregistrerCoordonnees}>Enregistrer</Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
+        <h2 className="text-base font-extrabold m-0 mb-3">Historique des paiements</h2>
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Mois</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Type</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Montant</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Statut</th>
+              <th className="py-1.5 border-b border-[var(--color-border)]"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {donnees.paiements.slice(0, 24).map((p) => (
+              <tr key={p.id}>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.moisConcerne?.slice(0, 7) ?? "—"}</td>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.type}</td>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-semibold">{euros(p.montant)}</td>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.statut}</td>
+                <td className="py-1.5 border-b border-[var(--color-border)] text-right">
+                  <a href={`/api/recus/paiement/${p.id}/pdf`} className="text-xs font-bold text-[var(--color-primary)] no-underline">
+                    {p.statut === "annule" ? "Avoir" : "Reçu"}
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {donnees.paiements.length > 24 && (
+          <p className="text-xs text-[var(--color-text-muted)] mt-2">{donnees.paiements.length - 24} paiement(s) supplémentaire(s) non affiché(s).</p>
+        )}
+      </div>
+    </div>
+  );
+}

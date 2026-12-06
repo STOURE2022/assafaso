@@ -1,0 +1,46 @@
+name = "asofaso-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-04"
+
+[dev]
+port = 8787
+
+# IMPORTANT : désactive la vérification du code à usage unique pour simplifier
+# les tests manuels pendant le développement (demandé explicitement). La
+# connexion se fait alors en un seul clic (e-mail connu -> session directe),
+# sans e-mail ni code. À remettre à "false" avant tout accès par de vraies
+# personnes.
+[vars]
+AUTH_CODE_DESACTIVE = "true"
+
+# IMPORTANT : database_id ci-dessous est un placeholder qui ne sert qu'au
+# développement local (wrangler dev, sans --remote). Avant tout déploiement
+# réel, remplacez-le par l'identifiant retourné par :
+#   wrangler d1 create asofaso-db --jurisdiction=eu
+[[d1_databases]]
+binding = "DB"
+database_name = "asofaso-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../packages/db/migrations"
+
+# IMPORTANT : bucket utilisé en local (wrangler dev --local simule R2 sur disque,
+# aucune ressource réelle n'est créée). Avant tout déploiement réel, créez le
+# bucket avec : wrangler r2 bucket create asofaso-recus
+[[r2_buckets]]
+binding = "RECUS"
+bucket_name = "asofaso-recus"
+
+# IMPORTANT : bucket dédié aux documents justificatifs (actes de naissance, jalon
+# M16) — distinct du bucket des reçus. En local, wrangler dev --local le simule sur
+# disque, aucune ressource réelle n'est créée. Avant tout déploiement réel, créez le
+# bucket avec : wrangler r2 bucket create asofaso-documents
+[[r2_buckets]]
+binding = "DOCUMENTS"
+bucket_name = "asofaso-documents"
+
+# Résumé quotidien (section 4, jalon M8) : 06:00 UTC chaque jour. Conversion
+# Europe/Paris non gérée ici (≈ 07:00 hiver / 08:00 été) — à ajuster si un
+# horaire local précis est requis. wrangler dev ne déclenche pas les crons :
+# utilisez POST /api/notifications/declencher-resume (Administrateur) en local.
+[triggers]
+crons = ["0 6 * * *"]
