@@ -5,12 +5,11 @@ compatibility_date = "2026-12-04"
 [dev]
 port = 8787
 
-# Valeur déployée réelle : vérification du code à usage unique active (une
-# vraie personne doit saisir le code/lien reçu). En local, `wrangler dev` lit
-# automatiquement apps/api/.dev.vars (non commité) qui la repasse à "true"
-# pour simplifier les tests manuels — ne jamais répéter cette bascule ici.
+# TEMPORAIRE (phase de test interne, aucun vrai fournisseur d'e-mail branché) :
+# connexion en un clic sans code, comme en local. À repasser à "false" avant
+# tout accès par de vraies personnes extérieures à l'équipe de test.
 [vars]
-AUTH_CODE_DESACTIVE = "false"
+AUTH_CODE_DESACTIVE = "true"
 
 # Sert apps/web (build Vite) : fichiers statiques depuis web/dist, routes
 # inconnues renvoyées au Worker (voir le catch-all dans src/index.ts) pour que
