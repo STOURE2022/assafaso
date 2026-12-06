@@ -71,6 +71,12 @@ app.get("*", async (c) => {
   return reponse;
 });
 
+// TEMPORAIRE (diagnostic) : affiche la vraie erreur au lieu du 500 générique
+// de Cloudflare — à retirer une fois le bug de routage des assets résolu.
+app.onError((err, c) => {
+  return c.text(`DEBUG-ERROR: ${err instanceof Error ? `${err.name}: ${err.message}\n${err.stack}` : String(err)}`, 500);
+});
+
 export default {
   fetch: app.fetch,
   // Résumé quotidien (section 4) : comptes à relancer, remises à déposer,
