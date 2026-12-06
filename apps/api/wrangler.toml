@@ -5,35 +5,37 @@ compatibility_date = "2026-12-04"
 [dev]
 port = 8787
 
-# IMPORTANT : désactive la vérification du code à usage unique pour simplifier
-# les tests manuels pendant le développement (demandé explicitement). La
-# connexion se fait alors en un seul clic (e-mail connu -> session directe),
-# sans e-mail ni code. À remettre à "false" avant tout accès par de vraies
-# personnes.
+# Valeur déployée réelle : vérification du code à usage unique active (une
+# vraie personne doit saisir le code/lien reçu). En local, `wrangler dev` lit
+# automatiquement apps/api/.dev.vars (non commité) qui la repasse à "true"
+# pour simplifier les tests manuels — ne jamais répéter cette bascule ici.
 [vars]
-AUTH_CODE_DESACTIVE = "true"
+AUTH_CODE_DESACTIVE = "false"
 
-# IMPORTANT : database_id ci-dessous est un placeholder qui ne sert qu'au
-# développement local (wrangler dev, sans --remote). Avant tout déploiement
-# réel, remplacez-le par l'identifiant retourné par :
-#   wrangler d1 create asofaso-db --jurisdiction=eu
+# Sert apps/web (build Vite) : fichiers statiques depuis web/dist, routes
+# inconnues renvoyées au Worker (voir le catch-all dans src/index.ts) pour que
+# React Router gère le routage côté client.
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+not_found_handling = "none"
+
+# Base D1 réelle, créée depuis le tableau de bord Cloudflare (EU). `wrangler dev`
+# sans --remote continue de simuler une base locale séparée à partir de cet
+# identifiant (fichier sous .wrangler/state), sans jamais toucher la vraie base.
 [[d1_databases]]
 binding = "DB"
 database_name = "asofaso-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "5407c758-7215-420f-a457-e261b6e92f88"
 migrations_dir = "../../packages/db/migrations"
 
-# IMPORTANT : bucket utilisé en local (wrangler dev --local simule R2 sur disque,
-# aucune ressource réelle n'est créée). Avant tout déploiement réel, créez le
-# bucket avec : wrangler r2 bucket create asofaso-recus
+# Bucket réel, créé depuis le tableau de bord Cloudflare (R2 Object Storage).
 [[r2_buckets]]
 binding = "RECUS"
 bucket_name = "asofaso-recus"
 
-# IMPORTANT : bucket dédié aux documents justificatifs (actes de naissance, jalon
-# M16) — distinct du bucket des reçus. En local, wrangler dev --local le simule sur
-# disque, aucune ressource réelle n'est créée. Avant tout déploiement réel, créez le
-# bucket avec : wrangler r2 bucket create asofaso-documents
+# Bucket dédié aux documents justificatifs (actes de naissance, jalon M16) —
+# distinct du bucket des reçus. Créé depuis le tableau de bord Cloudflare.
 [[r2_buckets]]
 binding = "DOCUMENTS"
 bucket_name = "asofaso-documents"
