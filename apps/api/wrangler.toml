@@ -12,13 +12,16 @@ port = 8787
 [vars]
 AUTH_CODE_DESACTIVE = "false"
 
-# Sert apps/web (build Vite) : fichiers statiques depuis web/dist, routes
-# inconnues renvoyées au Worker (voir le catch-all dans src/index.ts) pour que
-# React Router gère le routage côté client.
+# Sert apps/web (build Vite) : fichiers statiques depuis web/dist. Toute route
+# inconnue sans fichier correspondant (ex. /comptes/123, une route React
+# Router) reçoit index.html pour laisser le routage côté client prendre le
+# relais. run_worker_first garantit que /api/* atteint toujours le Worker
+# (jamais intercepté par la résolution d'assets).
 [assets]
 directory = "../web/dist"
 binding = "ASSETS"
-not_found_handling = "none"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
 
 # Base D1 réelle, créée depuis le tableau de bord Cloudflare (EU). `wrangler dev`
 # sans --remote continue de simuler une base locale séparée à partir de cet
