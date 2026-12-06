@@ -59,6 +59,18 @@ app.route("/api/assemblees", assembleesRouter);
 app.route("/api/cagnottes", cagnottesRouter);
 app.route("/api/demandes-personnes", demandesPersonnesRouter);
 
+// Sert le front (apps/web, build Vite) depuis le même Worker : les fichiers
+// statiques qui existent sont servis directement par Cloudflare avant même
+// d'atteindre ce code ; ce qui reste (routes côté client type /comptes/123)
+// retombe ici et reçoit index.html pour laisser React Router prendre le relais.
+app.get("*", async (c) => {
+  const reponse = await c.env.ASSETS.fetch(c.req.raw);
+  if (reponse.status === 404) {
+    return c.env.ASSETS.fetch(new URL("/index.html", c.req.url));
+  }
+  return reponse;
+});
+
 export default {
   fetch: app.fetch,
   // Résumé quotidien (section 4) : comptes à relancer, remises à déposer,

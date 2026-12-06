@@ -16,3 +16,5 @@ diagnostic.generated.sql
 scripts/charge/dernier-rapport.json
 .claude/
 *.tsbuildinfo
+.dev.vars
+apps/web/dist/
