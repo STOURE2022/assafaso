@@ -60,9 +60,14 @@ export function Parametres() {
     <div className="max-w-3xl flex flex-col gap-6">
       <div className="flex justify-between items-center gap-3 flex-wrap">
         <h1 className="text-2xl font-extrabold m-0">Paramètres</h1>
-        <Link to="/diagnostics" className="text-sm font-bold no-underline text-[var(--color-primary)]">
-          Diagnostics et capacité →
-        </Link>
+        <div className="flex gap-4">
+          <Link to="/utilisateurs" className="text-sm font-bold no-underline text-[var(--color-primary)]">
+            Utilisateurs →
+          </Link>
+          <Link to="/diagnostics" className="text-sm font-bold no-underline text-[var(--color-primary)]">
+            Diagnostics et capacité →
+          </Link>
+        </div>
       </div>
 
       <div className="bg-[var(--color-warning-bg)] border border-[var(--color-warning)] text-[var(--color-warning)] rounded-xl px-4 py-3.5 text-sm font-semibold">

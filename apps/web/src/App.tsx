@@ -33,6 +33,7 @@ import { DetailAssemblee } from "./pages/DetailAssemblee";
 import { Cagnottes } from "./pages/Cagnottes";
 import { DetailCagnotte } from "./pages/DetailCagnotte";
 import { DemandesPersonnes } from "./pages/DemandesPersonnes";
+import { Utilisateurs } from "./pages/Utilisateurs";
 
 export function App() {
   const { utilisateur, chargement, rafraichir, deconnexion } = useSession();
@@ -76,6 +77,10 @@ export function App() {
         <Route path="/" element={<AppShell utilisateur={utilisateur} onDeconnexion={deconnexion} />}>
           <Route index element={<TableauDeBord utilisateur={utilisateur} preferences={preferences} onModifierPreferences={modifier} />} />
           <Route path="parametres" element={utilisateur.role === "Administrateur" ? <Parametres /> : <Navigate to="/" replace />} />
+          <Route
+            path="utilisateurs"
+            element={utilisateur.role === "Administrateur" ? <Utilisateurs utilisateur={utilisateur} /> : <Navigate to="/" replace />}
+          />
           <Route
             path="rapport-import"
             element={

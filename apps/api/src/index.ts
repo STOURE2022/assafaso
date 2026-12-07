@@ -23,6 +23,7 @@ import dossiersDecesRouter from "./routes/dossiersDeces";
 import assembleesRouter from "./routes/assemblees";
 import cagnottesRouter from "./routes/cagnottes";
 import demandesPersonnesRouter from "./routes/demandesPersonnes";
+import utilisateursRouter from "./routes/utilisateurs";
 import { createDb } from "@asofaso/db";
 import { genererResumeQuotidien } from "./lib/notifications";
 import type { Env, Variables } from "./types";
@@ -58,6 +59,7 @@ app.route("/api/dossiers-deces", dossiersDecesRouter);
 app.route("/api/assemblees", assembleesRouter);
 app.route("/api/cagnottes", cagnottesRouter);
 app.route("/api/demandes-personnes", demandesPersonnesRouter);
+app.route("/api/utilisateurs", utilisateursRouter);
 
 // Sert le front (apps/web, build Vite) depuis le même Worker : les fichiers
 // statiques qui existent sont servis directement par Cloudflare avant même
