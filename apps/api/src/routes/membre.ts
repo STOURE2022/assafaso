@@ -3,7 +3,6 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   assemblees,
-  codesConnexionMembre,
   comptes as comptesTable,
   createDb,
   demandesPersonnes,
@@ -13,8 +12,7 @@ import {
   sessionsMembre,
 } from "@asofaso/db";
 import { and, asc, desc, eq, gte } from "drizzle-orm";
-import { genererJeton, sha256Hex } from "../lib/crypto";
-import { ConsoleEmailSender } from "../lib/email";
+import { genererJeton, hacherMotDePasse, verifierMotDePasse } from "../lib/crypto";
 import { consignerAudit } from "../lib/audit";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
@@ -22,11 +20,12 @@ import { SESSION_MEMBRE_COOKIE } from "../middleware/sessionMembre";
 import type { Compte, Paiement } from "@asofaso/core";
 import type { Env, Variables } from "../types";
 
-const emailSender = new ConsoleEmailSender();
 const membre = new Hono<{ Bindings: Env; Variables: Variables }>();
 
 const DUREE_SESSION_MS = 12 * 60 * 60 * 1000;
-const DUREE_LIEN_MS = 15 * 60 * 1000;
+const DUREE_VERROU_MS = 15 * 60 * 1000;
+const TENTATIVES_MAX = 5;
+const MOT_DE_PASSE_LONGUEUR_MIN = 6;
 
 async function ouvrirSessionMembre(c: Context<{ Bindings: Env; Variables: Variables }>, compteNumero: number) {
   const db = createDb(c.env.DB);
@@ -48,87 +47,68 @@ async function ouvrirSessionMembre(c: Context<{ Bindings: Env; Variables: Variab
 }
 
 /**
- * Identifiant = N° de compte (numérique) ou e-mail. Plusieurs comptes peuvent
- * partager le même e-mail (foyer) — simplification pour cette première brique
- * (M11) : on retient le plus petit numéro de compte, pas de sélection multiple.
+ * Connexion par N° de compte + mot de passe (remplace le lien à usage unique
+ * par e-mail, jugé trop compliqué pour une partie des adhérents). Message
+ * d'erreur volontairement générique (compte inconnu, accès non activé ou mot
+ * de passe incorrect) pour ne jamais révéler lequel de ces cas s'applique.
+ * Verrouillage temporaire après plusieurs échecs, comme pour le personnel.
  */
-async function trouverCompteParIdentifiant(db: ReturnType<typeof createDb>, identifiant: string) {
-  const valeur = identifiant.trim();
-  if (!valeur) return null;
+membre.post("/connexion", async (c) => {
+  const body = await c.req.json<{ numero?: string; motDePasse?: string }>().catch(() => ({}) as { numero?: string; motDePasse?: string });
+  const numero = Number((body.numero ?? "").toString().trim());
+  const motDePasse = body.motDePasse ?? "";
+  const erreurGenerique = { erreur: "Numéro de compte ou mot de passe incorrect." } as const;
 
-  if (/^\d+$/.test(valeur)) {
-    const ligne = (await db.select().from(comptesTable).where(eq(comptesTable.numero, Number(valeur))).limit(1))[0];
-    return ligne && ligne.email ? ligne : null;
-  }
+  if (!Number.isInteger(numero) || !motDePasse) return c.json(erreurGenerique, 401);
 
-  const emailBas = valeur.toLowerCase();
-  const tousLesComptes = await db.select().from(comptesTable);
-  const correspondance = tousLesComptes
-    .filter((c) => c.email && c.email.trim().toLowerCase() === emailBas)
-    .sort((a, b) => a.numero - b.numero)[0];
-  return correspondance ?? null;
-}
-
-async function envoyerLienOuConnecterDirectement(
-  c: Context<{ Bindings: Env; Variables: Variables }>,
-  db: ReturnType<typeof createDb>,
-  compteNumero: number,
-  email: string
-) {
-  // Mode développement (comme pour le personnel) : connexion directe, à
-  // remettre à "false" avant tout accès réel.
-  if (c.env.AUTH_CODE_DESACTIVE === "true") {
-    await ouvrirSessionMembre(c, compteNumero);
-    return { connecteDirectement: true };
-  }
-
-  const jeton = genererJeton();
-  const jetonHache = await sha256Hex(jeton);
-  const maintenant = new Date();
-  await db.insert(codesConnexionMembre).values({
-    compteNumero,
-    jetonHache,
-    expireLe: new Date(maintenant.getTime() + DUREE_LIEN_MS).toISOString(),
-    creeLe: maintenant.toISOString(),
-  });
-
-  const lien = `/espace-adherent/connexion/${jeton}`;
-  await emailSender.envoyerLienConnexionMembre(email, lien);
-  return { connecteDirectement: false };
-}
-
-// Anti-énumération : chaque appel répond { ok: true }, que l'identifiant
-// corresponde ou non à un compte connu.
-membre.post("/demander-lien", async (c) => {
-  const body = await c.req.json<{ identifiant?: string }>().catch(() => ({}) as { identifiant?: string });
   const db = createDb(c.env.DB);
-  const compte = await trouverCompteParIdentifiant(db, body.identifiant ?? "");
+  const ligne = (await db.select().from(comptesTable).where(eq(comptesTable.numero, numero)).limit(1))[0];
+  if (!ligne || !ligne.motDePasseHache) return c.json(erreurGenerique, 401);
 
-  if (!compte) return c.json({ ok: true });
+  const maintenant = new Date();
+  if (ligne.verrouMembreJusqua && ligne.verrouMembreJusqua > maintenant.toISOString()) {
+    return c.json({ erreur: "Trop de tentatives. Réessayez plus tard ou contactez le secrétariat." }, 429);
+  }
 
-  const resultat = await envoyerLienOuConnecterDirectement(c, db, compte.numero, compte.email!);
-  return c.json({ ok: true, ...resultat });
+  const motDePasseValide = await verifierMotDePasse(motDePasse, ligne.motDePasseHache);
+  if (!motDePasseValide) {
+    const tentatives = ligne.tentativesConnexionMembre + 1;
+    const verrou = tentatives >= TENTATIVES_MAX ? new Date(maintenant.getTime() + DUREE_VERROU_MS).toISOString() : null;
+    await db
+      .update(comptesTable)
+      .set({ tentativesConnexionMembre: verrou ? 0 : tentatives, verrouMembreJusqua: verrou })
+      .where(eq(comptesTable.numero, numero));
+    return c.json(erreurGenerique, 401);
+  }
+
+  await db.update(comptesTable).set({ tentativesConnexionMembre: 0, verrouMembreJusqua: null }).where(eq(comptesTable.numero, numero));
+  await ouvrirSessionMembre(c, numero);
+  await consignerAudit(c.env.DB, { utilisateurId: null, action: "membre.connexion", cible: `compte:${numero}` });
+
+  return c.json({ ok: true });
 });
 
 /**
- * Création d'accès en libre-service (M15) : l'adhérent prouve qu'il connaît
- * le N° de compte ET le nom de famille du titulaire, puis choisit l'e-mail à
- * utiliser pour se connecter. Contrairement à /demander-lien, cette route
- * n'a pas vocation anti-énumération : il faut indiquer explicitement si le
- * compte est introuvable ou si un accès existe déjà (le mot de passe/lien
- * n'est jamais révélé, seul l'état est communiqué).
+ * Création d'accès en libre-service : l'adhérent prouve qu'il connaît le N°
+ * de compte ET le nom de famille du titulaire, puis choisit son mot de passe.
+ * Contrairement à /connexion, cette route n'a pas vocation anti-énumération :
+ * il faut indiquer explicitement si le compte est introuvable ou si un accès
+ * existe déjà (le mot de passe n'est jamais révélé, seul l'état l'est).
  */
 membre.post("/creer-acces", async (c) => {
   const body = await c.req
-    .json<{ numero?: string; nom?: string; email?: string }>()
-    .catch(() => ({}) as { numero?: string; nom?: string; email?: string });
+    .json<{ numero?: string; nom?: string; motDePasse?: string }>()
+    .catch(() => ({}) as { numero?: string; nom?: string; motDePasse?: string });
 
   const numero = Number((body.numero ?? "").toString().trim());
   const nom = (body.nom ?? "").trim();
-  const email = (body.email ?? "").trim();
+  const motDePasse = body.motDePasse ?? "";
 
-  if (!Number.isInteger(numero) || !nom || !email) {
-    return c.json({ erreur: "Merci de renseigner le N° de compte, le nom et l'e-mail." }, 400);
+  if (!Number.isInteger(numero) || !nom || !motDePasse) {
+    return c.json({ erreur: "Merci de renseigner le N° de compte, le nom et un mot de passe." }, 400);
+  }
+  if (motDePasse.length < MOT_DE_PASSE_LONGUEUR_MIN) {
+    return c.json({ erreur: `Le mot de passe doit comporter au moins ${MOT_DE_PASSE_LONGUEUR_MIN} caractères.` }, 400);
   }
 
   const db = createDb(c.env.DB);
@@ -137,15 +117,16 @@ membre.post("/creer-acces", async (c) => {
     return c.json({ erreur: "Numéro de compte ou nom introuvable. Vérifiez vos informations ou contactez le secrétariat." }, 404);
   }
 
-  if (ligne.email) {
+  if (ligne.motDePasseHache) {
     return c.json({ erreur: "Un accès est déjà activé pour ce compte.", dejaActif: true }, 409);
   }
 
-  await db.update(comptesTable).set({ email }).where(eq(comptesTable.numero, numero));
-  await consignerAudit(c.env.DB, { utilisateurId: null, action: "membre.creer_acces", cible: `compte:${numero}`, details: { email } });
+  const motDePasseHache = await hacherMotDePasse(motDePasse);
+  await db.update(comptesTable).set({ motDePasseHache }).where(eq(comptesTable.numero, numero));
+  await consignerAudit(c.env.DB, { utilisateurId: null, action: "membre.creer_acces", cible: `compte:${numero}` });
 
-  const resultat = await envoyerLienOuConnecterDirectement(c, db, numero, email);
-  return c.json({ ok: true, ...resultat });
+  await ouvrirSessionMembre(c, numero);
+  return c.json({ ok: true });
 });
 
 function assainirNomFichier(nom: string): string {
@@ -208,28 +189,6 @@ membre.post("/demandes-personnes", async (c) => {
   });
 
   return c.json({ ok: true }, 201);
-});
-
-membre.post("/verifier-lien", async (c) => {
-  const body = await c.req.json<{ jeton?: string }>().catch(() => ({}) as { jeton?: string });
-  const jeton = (body.jeton ?? "").trim();
-  if (!jeton) return c.json({ erreur: "Lien invalide ou expiré." }, 401);
-
-  const db = createDb(c.env.DB);
-  const jetonHache = await sha256Hex(jeton);
-  const demande = (
-    await db.select().from(codesConnexionMembre).where(eq(codesConnexionMembre.jetonHache, jetonHache)).limit(1)
-  )[0];
-
-  const maintenant = new Date().toISOString();
-  if (!demande || demande.utilise || demande.expireLe < maintenant) {
-    return c.json({ erreur: "Lien invalide ou expiré." }, 401);
-  }
-
-  await db.update(codesConnexionMembre).set({ utilise: true }).where(eq(codesConnexionMembre.id, demande.id));
-  await ouvrirSessionMembre(c, demande.compteNumero);
-
-  return c.json({ ok: true });
 });
 
 membre.post("/deconnexion", async (c) => {

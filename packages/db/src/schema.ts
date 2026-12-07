@@ -138,6 +138,12 @@ export const comptes = sqliteTable(
     consentementService: integer("consentement_service", { mode: "boolean" }).notNull().default(true),
     consentementAnnonces: integer("consentement_annonces", { mode: "boolean" }).notNull().default(false),
     remarque: text("remarque"),
+    // Espace adhérent (connexion par N° de compte + mot de passe, jalon M11 révisé) :
+    // mot de passe haché (PBKDF2, voir lib/crypto.ts), jamais stocké en clair.
+    // Verrouillage temporaire après plusieurs échecs, comme pour les codes du personnel.
+    motDePasseHache: text("mot_de_passe_hache"),
+    tentativesConnexionMembre: integer("tentatives_connexion_membre").notNull().default(0),
+    verrouMembreJusqua: text("verrou_membre_jusqua"),
     creeLe: text("cree_le").notNull(),
   },
   (t) => [index("idx_comptes_statut").on(t.statut), index("idx_comptes_formule").on(t.formule)]

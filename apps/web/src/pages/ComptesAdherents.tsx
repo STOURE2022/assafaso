@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
-import { exporterCSV } from "../lib/exporter";
 
 interface LigneCompte {
   numero: number;
@@ -10,7 +9,7 @@ interface LigneCompte {
   prenomsPayeur: string;
   formule: "Famille" | "Individuel";
   telephone: string | null;
-  email: string | null;
+  accesActif: boolean;
 }
 
 interface ReponseListe {
@@ -23,9 +22,8 @@ export function ComptesAdherents() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState<"tous" | "actifs" | "inactifs">("tous");
-  const [edition, setEdition] = useState<number | null>(null);
-  const [brouillon, setBrouillon] = useState("");
-  const [enregistrementEnCours, setEnregistrementEnCours] = useState(false);
+  const [enCours, setEnCours] = useState<number | null>(null);
+  const [motDePasseGenere, setMotDePasseGenere] = useState<{ numero: number; motDePasse: string } | null>(null);
 
   async function charger() {
     try {
@@ -40,44 +38,26 @@ export function ComptesAdherents() {
     charger();
   }, []);
 
-  async function enregistrer(numero: number) {
-    setEnregistrementEnCours(true);
+  async function activerOuReinitialiser(numero: number) {
+    setEnCours(numero);
+    setErreur(null);
     try {
-      await api(`/comptes/${numero}`, { method: "PUT", body: JSON.stringify({ email: brouillon.trim() || null }) });
-      setComptes((prev) => prev && prev.map((c) => (c.numero === numero ? { ...c, email: brouillon.trim() || null } : c)));
-      setEdition(null);
-      setBrouillon("");
+      const reponse = await api<{ motDePasseTemporaire: string }>(`/comptes/${numero}/reinitialiser-mot-de-passe`, { method: "POST" });
+      setMotDePasseGenere({ numero, motDePasse: reponse.motDePasseTemporaire });
+      setComptes((prev) => prev && prev.map((c) => (c.numero === numero ? { ...c, accesActif: true } : c)));
     } catch (e) {
-      setErreur(e instanceof ApiError ? e.message : "Erreur lors de l'enregistrement.");
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de l'activation.");
     } finally {
-      setEnregistrementEnCours(false);
+      setEnCours(null);
     }
   }
 
-  function exporter() {
-    if (!comptes) return;
-    const sansAcces = comptes.filter((c) => !c.email);
-    exporterCSV({
-      nomFichier: `asofaso-comptes-sans-acces-${new Date().toISOString().slice(0, 10)}.csv`,
-      titre: "Comptes sans accès à l'espace adhérent",
-      typeAudit: "comptes_adherents.sans_acces",
-      colonnes: [
-        { cle: "numero", titre: "N° compte" },
-        { cle: "nomPayeur", titre: "Nom" },
-        { cle: "prenomsPayeur", titre: "Prénoms" },
-        { cle: "formule", titre: "Formule" },
-        { cle: "telephone", titre: "Téléphone" },
-      ],
-      lignes: sansAcces as unknown as Record<string, unknown>[],
-    });
-  }
-
   const nbTotal = comptes?.length ?? 0;
-  const nbActives = comptes?.filter((c) => !!c.email).length ?? 0;
+  const nbActives = comptes?.filter((c) => c.accesActif).length ?? 0;
   const nbInactives = nbTotal - nbActives;
 
   const lignes = (comptes ?? [])
-    .filter((c) => filtre === "tous" || (filtre === "actifs" ? !!c.email : !c.email))
+    .filter((c) => filtre === "tous" || (filtre === "actifs" ? c.accesActif : !c.accesActif))
     .filter((c) => {
       const r = recherche.trim().toLowerCase();
       if (!r) return true;
@@ -90,14 +70,33 @@ export function ComptesAdherents() {
         <div>
           <h1 className="text-2xl font-extrabold m-0">Comptes adhérents — accès</h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-[560px]">
-            Activez l'accès à l'espace adhérent en renseignant l'e-mail de chaque compte. L'adhérent pourra ensuite se
-            connecter lui-même avec un lien à usage unique.
+            Connexion de l'espace adhérent par N° de compte + mot de passe. Activez l'accès d'un compte pour générer un
+            mot de passe temporaire à communiquer à l'adhérent (de vive voix ou par SMS/WhatsApp) — il ne sera plus
+            jamais affiché ensuite. L'adhérent peut aussi créer son accès lui-même depuis la page de connexion.
           </p>
         </div>
         <Link to="/comptes" className="text-sm font-semibold self-center">
           ← Retour aux comptes
         </Link>
       </div>
+
+      {motDePasseGenere && (
+        <div className="bg-[var(--color-success-bg)] border border-[var(--color-success)] rounded-2xl px-5 py-4 flex justify-between items-center gap-3 flex-wrap">
+          <div className="text-sm">
+            Mot de passe temporaire pour le compte <strong className="font-mono">{motDePasseGenere.numero}</strong> :{" "}
+            <strong className="font-mono text-base tracking-wider">{motDePasseGenere.motDePasse}</strong>
+            <div className="text-xs text-[var(--color-text-muted)] mt-1">
+              Communiquez-le maintenant à l'adhérent — il ne sera plus affiché après fermeture de ce message.
+            </div>
+          </div>
+          <button
+            onClick={() => setMotDePasseGenere(null)}
+            className="text-xs font-bold bg-transparent border-none cursor-pointer text-[var(--color-success)]"
+          >
+            Fermer
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-start gap-3">
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl px-5 py-3.5">
@@ -106,10 +105,6 @@ export function ComptesAdherents() {
             {nbActives} <span className="text-sm font-semibold text-[var(--color-text-muted)]">/ {nbTotal}</span>
           </div>
         </div>
-        <div className="flex-1" />
-        <Button variante="secondaire" onClick={exporter} disabled={!comptes}>
-          ⬇ Exporter les comptes sans accès ({nbInactives})
-        </Button>
       </div>
 
       {erreur && <div className="text-sm text-[var(--color-danger)]">{erreur}</div>}
@@ -143,7 +138,7 @@ export function ComptesAdherents() {
                   <th className="py-2.5 px-3 border-b border-[var(--color-border)]">N° compte</th>
                   <th className="py-2.5 px-3 border-b border-[var(--color-border)]">Titulaire</th>
                   <th className="py-2.5 px-3 border-b border-[var(--color-border)]">Formule</th>
-                  <th className="py-2.5 px-3 border-b border-[var(--color-border)]">E-mail</th>
+                  <th className="py-2.5 px-3 border-b border-[var(--color-border)]">Accès</th>
                   <th className="py-2.5 px-3 border-b border-[var(--color-border)]"></th>
                 </tr>
               </thead>
@@ -156,40 +151,14 @@ export function ComptesAdherents() {
                     </td>
                     <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-sm text-[var(--color-text-muted)]">{c.formule}</td>
                     <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-sm">
-                      {edition === c.numero ? (
-                        <div className="flex items-center gap-2">
-                          <input
-                            value={brouillon}
-                            onChange={(e) => setBrouillon(e.target.value)}
-                            placeholder="adresse@exemple.fr"
-                            className="px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] text-[13px] w-[220px]"
-                          />
-                          <button
-                            onClick={() => enregistrer(c.numero)}
-                            disabled={enregistrementEnCours}
-                            className="bg-[var(--color-primary)] text-white border-none rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
-                          >
-                            Enregistrer
-                          </button>
-                        </div>
-                      ) : (
-                        <span className={c.email ? "font-semibold" : "italic text-[var(--color-text-muted)]"}>
-                          {c.email ?? "Non renseigné"}
-                        </span>
-                      )}
+                      <span className={c.accesActif ? "font-semibold" : "italic text-[var(--color-text-muted)]"}>
+                        {c.accesActif ? "Activé" : "Non activé"}
+                      </span>
                     </td>
                     <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-right">
-                      {edition !== c.numero && (
-                        <button
-                          onClick={() => {
-                            setEdition(c.numero);
-                            setBrouillon(c.email ?? "");
-                          }}
-                          className="bg-transparent border-none text-[var(--color-primary)] text-[13px] font-bold cursor-pointer"
-                        >
-                          {c.email ? "Modifier" : "Définir l'e-mail"}
-                        </button>
-                      )}
+                      <Button variante="secondaire" onClick={() => activerOuReinitialiser(c.numero)} disabled={enCours === c.numero}>
+                        {enCours === c.numero ? "…" : c.accesActif ? "Réinitialiser le mot de passe" : "Activer l'accès"}
+                      </Button>
                     </td>
                   </tr>
                 ))}

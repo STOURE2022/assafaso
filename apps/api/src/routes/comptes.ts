@@ -6,6 +6,7 @@ import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
 import { consignerAudit } from "../lib/audit";
+import { genererMotDePasseTemporaire, hacherMotDePasse } from "../lib/crypto";
 import type { Env, Variables } from "../types";
 
 const comptesRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -92,6 +93,7 @@ comptesRouter.get("/", async (c) => {
         telephone: r.ligne.telephone,
         email: r.ligne.email,
         remarque: r.ligne.remarque,
+        accesActif: r.ligne.motDePasseHache !== null,
         statutPaiement: r.detail.statut,
         statutLabel: r.detail.statutLabel,
         niveau: r.detail.niveau,
@@ -294,6 +296,37 @@ comptesRouter.post("/:numero/reactiver", exigerRole("Administrateur", "Tresorier
   await consignerAudit(c.env.DB, { utilisateurId: utilisateur.id, action: "compte.reactiver", cible: `compte:${numero}` });
 
   return c.json({ ok: true });
+});
+
+/**
+ * Espace adhérent (section 5.6 bis révisée) : active ou réinitialise l'accès
+ * d'un compte en générant un mot de passe temporaire, renvoyé une seule fois
+ * dans la réponse pour être communiqué de vive voix ou par SMS/WhatsApp —
+ * jamais stocké ni journalisé en clair. Déverrouille aussi le compte si une
+ * série d'échecs l'avait temporairement bloqué.
+ */
+comptesRouter.post("/:numero/reinitialiser-mot-de-passe", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const numero = Number(c.req.param("numero"));
+
+  const db = createDb(c.env.DB);
+  const existant = (await db.select().from(comptesTable).where(eq(comptesTable.numero, numero)).limit(1))[0];
+  if (!existant) return c.json({ erreur: "Compte introuvable." }, 404);
+
+  const motDePasseTemporaire = genererMotDePasseTemporaire();
+  const motDePasseHache = await hacherMotDePasse(motDePasseTemporaire);
+  await db
+    .update(comptesTable)
+    .set({ motDePasseHache, tentativesConnexionMembre: 0, verrouMembreJusqua: null })
+    .where(eq(comptesTable.numero, numero));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "compte.reinitialiser_mot_de_passe",
+    cible: `compte:${numero}`,
+  });
+
+  return c.json({ ok: true, motDePasseTemporaire });
 });
 
 export default comptesRouter;

@@ -55,10 +55,6 @@ export function App() {
         element={compteMembre ? <Navigate to="/espace-adherent" replace /> : <ConnexionAdherent onConnecte={rafraichirMembre} />}
       />
       <Route
-        path="/espace-adherent/connexion/:jeton"
-        element={compteMembre ? <Navigate to="/espace-adherent" replace /> : <ConnexionAdherent onConnecte={rafraichirMembre} />}
-      />
-      <Route
         path="/espace-adherent/creer-acces"
         element={compteMembre ? <Navigate to="/espace-adherent" replace /> : <CreerAccesAdherent onConnecte={rafraichirMembre} />}
       />
