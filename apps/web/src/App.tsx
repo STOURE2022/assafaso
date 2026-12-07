@@ -154,7 +154,7 @@ export function App() {
               )
             }
           />
-          <Route path="recus" element={<Recus />} />
+          <Route path="recus" element={<Recus utilisateur={utilisateur} />} />
           <Route path="notifications/preferences" element={<PreferencesNotifications />} />
           <Route path="aide" element={<Aide utilisateur={utilisateur} />} />
           <Route path="aide/installer" element={<InstallerApplication />} />

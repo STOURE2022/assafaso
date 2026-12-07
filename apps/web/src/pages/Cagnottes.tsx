@@ -3,7 +3,17 @@ import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
+
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "titre", titre: "Titre" },
+  { cle: "statut", titre: "Statut" },
+  { cle: "dossierDecesNom", titre: "Dossier de décès lié" },
+  { cle: "objectif", titre: "Objectif", type: "montant" },
+  { cle: "collecte", titre: "Collecte", type: "montant" },
+  { cle: "nbContributions", titre: "Nombre de contributions", type: "nombre" },
+];
 
 interface LigneCagnotte {
   id: number;
@@ -28,6 +38,20 @@ export function Cagnottes({ utilisateur }: { utilisateur: Utilisateur }) {
   const [description, setDescription] = useState("");
 
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
+  const peutExporter = ["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role);
+
+  async function exporter(format: "csv" | "excel") {
+    if (!resultats) return;
+    const options = {
+      nomFichier: `cagnottes.${format === "csv" ? "csv" : "xlsx"}`,
+      titre: "Cagnottes de solidarité",
+      colonnes: COLONNES_EXPORT,
+      lignes: resultats as unknown as Record<string, unknown>[],
+      typeAudit: "cagnottes",
+    };
+    if (format === "csv") await exporterCSV(options);
+    else await exporterExcel(options);
+  }
 
   function charger() {
     api<{ resultats: LigneCagnotte[] }>("/cagnottes")
@@ -67,7 +91,19 @@ export function Cagnottes({ utilisateur }: { utilisateur: Utilisateur }) {
             Collectes ponctuelles pour un adhérent ou un foyer en difficulté, liées ou non à un dossier de décès.
           </p>
         </div>
-        {peutEcrire && <Button onClick={() => setFormulaireOuvert((v) => !v)}>+ Nouvelle cagnotte</Button>}
+        <div className="flex gap-2">
+          {peutExporter && (
+            <>
+              <Button variante="secondaire" onClick={() => exporter("csv")} disabled={!resultats}>
+                ⬇ CSV
+              </Button>
+              <Button variante="secondaire" onClick={() => exporter("excel")} disabled={!resultats}>
+                ⬇ Excel
+              </Button>
+            </>
+          )}
+          {peutEcrire && <Button onClick={() => setFormulaireOuvert((v) => !v)}>+ Nouvelle cagnotte</Button>}
+        </div>
       </div>
 
       {erreur && <div className="text-sm text-[var(--color-danger)]">{erreur}</div>}

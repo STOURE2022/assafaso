@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
 
 interface ParametresRelance {
@@ -35,9 +36,21 @@ interface LigneJournal {
 
 const LIBELLES_NIVEAU = [1, 2, 3, 4] as const;
 
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "date", titre: "Date", type: "date" },
+  { cle: "compteNumero", titre: "N° compte" },
+  { cle: "nomPayeur", titre: "Nom" },
+  { cle: "prenomsPayeur", titre: "Prénoms" },
+  { cle: "niveau", titre: "Niveau", type: "nombre" },
+  { cle: "canal", titre: "Canal" },
+  { cle: "resultat", titre: "Résultat" },
+  { cle: "commentaire", titre: "Commentaire" },
+];
+
 export function ModelesRelance({ utilisateur }: { utilisateur: Utilisateur }) {
   const navigate = useNavigate();
   const estAdministrateur = utilisateur.role === "Administrateur";
+  const peutExporter = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
 
   const [param, setParam] = useState<ParametresRelance | null>(null);
   const [brouillon, setBrouillon] = useState<ParametresRelance | null>(null);
@@ -62,6 +75,19 @@ export function ModelesRelance({ utilisateur }: { utilisateur: Utilisateur }) {
       .then((d) => setJournal(d.resultats))
       .catch(() => {});
   }, [estAdministrateur]);
+
+  async function exporterJournal(format: "csv" | "excel") {
+    if (!journal) return;
+    const options = {
+      nomFichier: `relances.${format === "csv" ? "csv" : "xlsx"}`,
+      titre: "Journal des relances",
+      colonnes: COLONNES_EXPORT,
+      lignes: journal as unknown as Record<string, unknown>[],
+      typeAudit: "relances_journal",
+    };
+    if (format === "csv") await exporterCSV(options);
+    else await exporterExcel(options);
+  }
 
   async function enregistrerModeles() {
     if (!brouillon) return;
@@ -167,7 +193,19 @@ export function ModelesRelance({ utilisateur }: { utilisateur: Utilisateur }) {
       </div>
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
-        <h2 className="text-base font-extrabold m-0 mb-3">Journal des relances</h2>
+        <div className="flex justify-between items-center gap-2 flex-wrap mb-3">
+          <h2 className="text-base font-extrabold m-0">Journal des relances</h2>
+          {peutExporter && journal && journal.length > 0 && (
+            <div className="flex gap-2">
+              <Button variante="secondaire" onClick={() => exporterJournal("csv")}>
+                ⬇ CSV
+              </Button>
+              <Button variante="secondaire" onClick={() => exporterJournal("excel")}>
+                ⬇ Excel
+              </Button>
+            </div>
+          )}
+        </div>
         {!journal && <div className="text-sm text-[var(--color-text-muted)]">Chargement…</div>}
         {journal && journal.length === 0 && <div className="text-sm text-[var(--color-text-muted)]">Aucune relance consignée.</div>}
         {journal && journal.length > 0 && (

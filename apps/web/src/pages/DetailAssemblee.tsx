@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
 
 interface Assemblee {
@@ -27,6 +28,11 @@ interface Presence {
 
 const STATUTS = ["Planifiée", "Tenue", "Annulée"] as const;
 
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "nom", titre: "Nom" },
+  { cle: "compteNumero", titre: "N° compte" },
+];
+
 export function DetailAssemblee({ utilisateur }: { utilisateur: Utilisateur }) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -40,6 +46,20 @@ export function DetailAssemblee({ utilisateur }: { utilisateur: Utilisateur }) {
   const [enregistrementCompteRendu, setEnregistrementCompteRendu] = useState(false);
 
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Secretaire";
+  const peutExporter = utilisateur.role === "Administrateur" || utilisateur.role === "Secretaire";
+
+  async function exporter(format: "csv" | "excel") {
+    if (!presences || !assemblee) return;
+    const options = {
+      nomFichier: `presences-${assemblee.titre.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${format === "csv" ? "csv" : "xlsx"}`,
+      titre: `Présences — ${assemblee.titre}`,
+      colonnes: COLONNES_EXPORT,
+      lignes: presences as unknown as Record<string, unknown>[],
+      typeAudit: "assemblee_presences",
+    };
+    if (format === "csv") await exporterCSV(options);
+    else await exporterExcel(options);
+  }
 
   function charger() {
     api<{ assemblee: Assemblee; pointsOrdreJour: PointOrdreJour[]; presences: Presence[] }>(`/assemblees/${id}`)
@@ -146,9 +166,21 @@ export function DetailAssemblee({ utilisateur }: { utilisateur: Utilisateur }) {
       </div>
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-3.5">
-        <div className="flex justify-between items-baseline">
+        <div className="flex justify-between items-baseline gap-2 flex-wrap">
           <h2 className="text-base font-extrabold m-0">Présences</h2>
-          <span className="text-sm text-[var(--color-text-muted)]">{presences.length} présent(s)</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-[var(--color-text-muted)]">{presences.length} présent(s)</span>
+            {peutExporter && presences.length > 0 && (
+              <div className="flex gap-2">
+                <Button variante="secondaire" onClick={() => exporter("csv")}>
+                  ⬇ CSV
+                </Button>
+                <Button variante="secondaire" onClick={() => exporter("excel")}>
+                  ⬇ Excel
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {presences.map((p) => (

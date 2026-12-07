@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
+import type { Utilisateur } from "../hooks/useSession";
 
 interface LigneRecu {
   id: number;
@@ -24,11 +27,39 @@ function euros(centimes: number): string {
 
 const LIBELLES_MODE: Record<string, string> = { Especes: "Espèces", Virement: "Virement", Wero: "Wero", Cheque: "Chèque", Carte: "Carte", Autre: "Autre" };
 
-export function Recus() {
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "numero", titre: "N° reçu" },
+  { cle: "date", titre: "Date", type: "date" },
+  { cle: "compteNumero", titre: "N° compte" },
+  { cle: "nomPayeur", titre: "Nom" },
+  { cle: "prenomsPayeur", titre: "Prénoms" },
+  { cle: "periodeLibelle", titre: "Période couverte" },
+  { cle: "montant", titre: "Montant", type: "montant" },
+  { cle: "mode", titre: "Mode" },
+  { cle: "type", titre: "Type" },
+];
+
+export function Recus({ utilisateur }: { utilisateur: Utilisateur }) {
   const [recherche, setRecherche] = useState("");
   const [annee, setAnnee] = useState("toutes");
   const [resultats, setResultats] = useState<LigneRecu[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  const peutExporter = ["Administrateur", "Tresorier", "Secretaire", "Comptable"].includes(utilisateur.role);
+
+  async function exporter(format: "csv" | "excel") {
+    if (!resultats) return;
+    const options = {
+      nomFichier: `recus.${format === "csv" ? "csv" : "xlsx"}`,
+      titre: "Reçus de paiement",
+      colonnes: COLONNES_EXPORT,
+      lignes: resultats as unknown as Record<string, unknown>[],
+      typeAudit: "recus",
+      filtres: { recherche, annee },
+    };
+    if (format === "csv") await exporterCSV(options);
+    else await exporterExcel(options);
+  }
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -44,12 +75,24 @@ export function Recus() {
 
   return (
     <div className="max-w-5xl flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-extrabold m-0">Reçus de paiement</h1>
-        <p className="text-sm text-[var(--color-text-muted)] mt-1">
-          Généré automatiquement à chaque paiement validé. Un paiement annulé n'efface jamais son reçu : un avoir lié est émis à la
-          place.
-        </p>
+      <div className="flex justify-between items-start gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-extrabold m-0">Reçus de paiement</h1>
+          <p className="text-sm text-[var(--color-text-muted)] mt-1">
+            Généré automatiquement à chaque paiement validé. Un paiement annulé n'efface jamais son reçu : un avoir lié est émis à la
+            place.
+          </p>
+        </div>
+        {peutExporter && (
+          <div className="flex gap-2">
+            <Button variante="secondaire" onClick={() => exporter("csv")} disabled={!resultats}>
+              ⬇ CSV
+            </Button>
+            <Button onClick={() => exporter("excel")} disabled={!resultats}>
+              ⬇ Excel
+            </Button>
+          </div>
+        )}
       </div>
 
       {erreur && <div className="text-sm text-[var(--color-danger)]">{erreur}</div>}

@@ -162,7 +162,7 @@ relancesRouter.get("/journal", async (c) => {
 
   if (compteQuery) lignes = lignes.filter((l) => String(l.compteNumero) === compteQuery);
 
-  return c.json({ resultats: lignes.slice(0, 200) });
+  return c.json({ resultats: lignes.slice(0, 2000) });
 });
 
 export default relancesRouter;

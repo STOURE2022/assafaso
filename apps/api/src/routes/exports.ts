@@ -4,6 +4,7 @@ import {
   createDb,
   paiements as paiementsTable,
   personnes as personnesTable,
+  recus as recusTable,
   remisesBanque,
 } from "@asofaso/db";
 import { and, desc, eq, isNull } from "drizzle-orm";
@@ -38,6 +39,13 @@ function masquerTelephone(telephone: string | null, peutVoir: boolean) {
   return peutVoir ? telephone : null;
 }
 
+/** Comptable : export sans contacts (téléphone, e-mail), comme en lecture (section 5.10). */
+function masquerContactsExport(ligne: Record<string, unknown>, peutVoirContacts: boolean) {
+  if (peutVoirContacts) return ligne;
+  const { telephone, email, ...reste } = ligne;
+  return { ...reste, telephone: null, email: null };
+}
+
 exportsRouter.post("/consigner", async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const body = await c.req.json<{ type?: string; filtres?: unknown; nombreLignes?: number }>().catch(() => ({}) as Record<string, never>);
@@ -48,6 +56,102 @@ exportsRouter.post("/consigner", async (c) => {
     details: { filtres: body.filtres, nombreLignes: body.nombreLignes },
   });
   return c.json({ ok: true });
+});
+
+exportsRouter.get("/comptes", async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const peutVoirContacts = utilisateur.role !== "Comptable";
+
+  const recherche = (c.req.query("recherche") ?? "").trim().toLowerCase();
+  const statutFiltre = c.req.query("statut") ?? "tous";
+  const formuleFiltre = c.req.query("formule") ?? "tous";
+  const niveauFiltre = c.req.query("niveau") ?? "tous";
+
+  const db = createDb(c.env.DB);
+  const lignesComptes = await db.select().from(comptesTable);
+  const lignesPaiements = await db.select().from(paiementsTable);
+  const { params, jourLimite } = await chargerParametresTarifs(c.env.DB);
+  const maintenant = new Date();
+
+  const paiementsParCompte = new Map<number, Paiement[]>();
+  for (const p of lignesPaiements) {
+    const liste = paiementsParCompte.get(p.compteNumero) ?? [];
+    liste.push(versPaiement(p));
+    paiementsParCompte.set(p.compteNumero, liste);
+  }
+
+  let resultats = lignesComptes.map((ligne) => {
+    const compte = versCompte(ligne);
+    const detail = calculerDetailCompte(compte, paiementsParCompte.get(compte.numero) ?? [], params, maintenant, jourLimite);
+    return { ligne, compte, detail };
+  });
+
+  if (recherche) {
+    resultats = resultats.filter(
+      (r) =>
+        String(r.compte.numero).includes(recherche) ||
+        r.ligne.nomPayeur.toLowerCase().includes(recherche) ||
+        r.ligne.prenomsPayeur.toLowerCase().includes(recherche)
+    );
+  }
+  if (statutFiltre === "actif") resultats = resultats.filter((r) => r.compte.statut === "Actif");
+  if (statutFiltre === "clos") resultats = resultats.filter((r) => r.compte.statut !== "Actif");
+  if (formuleFiltre !== "tous") resultats = resultats.filter((r) => r.compte.formule === formuleFiltre);
+  if (niveauFiltre !== "tous") resultats = resultats.filter((r) => String(r.detail.niveau) === niveauFiltre);
+
+  const sortie = resultats.map((r) =>
+    masquerContactsExport(
+      {
+        numero: r.compte.numero,
+        nomPayeur: r.ligne.nomPayeur,
+        prenomsPayeur: r.ligne.prenomsPayeur,
+        formule: r.compte.formule,
+        statut: r.compte.statut,
+        telephone: r.ligne.telephone,
+        email: r.ligne.email,
+        statutLabel: r.detail.statutLabel,
+        niveau: r.detail.niveau,
+        resteTotal: r.detail.resteTotal,
+      },
+      peutVoirContacts
+    )
+  );
+
+  return c.json({ resultats: sortie });
+});
+
+exportsRouter.get("/paiements", exigerRole("Administrateur", "Tresorier", "Comptable"), async (c) => {
+  const compteNumero = c.req.query("compte");
+  const mois = c.req.query("mois");
+  const mode = c.req.query("mode");
+  const statut = c.req.query("statut");
+
+  const db = createDb(c.env.DB);
+  let lignes = await db
+    .select({
+      id: paiementsTable.id,
+      compteNumero: paiementsTable.compteNumero,
+      nomPayeur: comptesTable.nomPayeur,
+      prenomsPayeur: comptesTable.prenomsPayeur,
+      datePaiement: paiementsTable.datePaiement,
+      type: paiementsTable.type,
+      moisConcerne: paiementsTable.moisConcerne,
+      montant: paiementsTable.montant,
+      mode: paiementsTable.mode,
+      statut: paiementsTable.statut,
+      motifAnnulation: paiementsTable.motifAnnulation,
+      creeLe: paiementsTable.creeLe,
+    })
+    .from(paiementsTable)
+    .innerJoin(comptesTable, eq(paiementsTable.compteNumero, comptesTable.numero))
+    .orderBy(desc(paiementsTable.creeLe));
+
+  if (compteNumero) lignes = lignes.filter((l) => String(l.compteNumero) === compteNumero || l.nomPayeur.toLowerCase().includes(compteNumero.toLowerCase()));
+  if (mois) lignes = lignes.filter((l) => l.moisConcerne === mois);
+  if (mode) lignes = lignes.filter((l) => l.mode === mode);
+  if (statut) lignes = lignes.filter((l) => l.statut === statut);
+
+  return c.json({ resultats: lignes });
 });
 
 exportsRouter.get("/grille-mensuelle", exigerRole("Administrateur", "Tresorier", "Comptable"), async (c) => {
@@ -132,6 +236,7 @@ exportsRouter.get("/rapport-retards", exigerRole("Administrateur", "Tresorier", 
 
   const enRetard: Array<Record<string, unknown>> = [];
   const closAvecSolde: Array<Record<string, unknown>> = [];
+  const avances: Array<Record<string, unknown>> = [];
 
   for (const ligne of lignesComptes) {
     const compte = versCompte(ligne);
@@ -139,6 +244,15 @@ exportsRouter.get("/rapport-retards", exigerRole("Administrateur", "Tresorier", 
     const detail = calculerDetailCompte(compte, mesPaiements, params, maintenant, jourLimite);
 
     if (compte.statut === "Actif") {
+      const avance = Math.max(0, detail.paye - detail.du);
+      if (avance > 0) {
+        avances.push({
+          numero: ligne.numero,
+          nomPayeur: ligne.nomPayeur,
+          prenomsPayeur: ligne.prenomsPayeur,
+          avance,
+        });
+      }
       if (detail.statut !== "retard") continue;
       const dernierPaye = mesPaiements
         .filter((p) => p.type === "Cotisation" && p.statut === "valide" && p.moisConcerne)
@@ -168,8 +282,44 @@ exportsRouter.get("/rapport-retards", exigerRole("Administrateur", "Tresorier", 
   }
 
   enRetard.sort((a, b) => (b.moisRetard as number) - (a.moisRetard as number) || (b.resteTotal as number) - (a.resteTotal as number));
+  avances.sort((a, b) => (b.avance as number) - (a.avance as number));
 
-  return c.json({ moisRef, enRetard, closAvecSolde });
+  return c.json({ moisRef, enRetard, closAvecSolde, avances });
+});
+
+exportsRouter.get("/comptable/paiements-annules", exigerRole("Administrateur", "Tresorier", "Comptable"), async (c) => {
+  const db = createDb(c.env.DB);
+  const lignes = await db
+    .select({
+      id: paiementsTable.id,
+      compteNumero: paiementsTable.compteNumero,
+      nomPayeur: comptesTable.nomPayeur,
+      prenomsPayeur: comptesTable.prenomsPayeur,
+      type: paiementsTable.type,
+      moisConcerne: paiementsTable.moisConcerne,
+      montant: paiementsTable.montant,
+      mode: paiementsTable.mode,
+      motifAnnulation: paiementsTable.motifAnnulation,
+      creeLe: paiementsTable.creeLe,
+    })
+    .from(paiementsTable)
+    .innerJoin(comptesTable, eq(paiementsTable.compteNumero, comptesTable.numero))
+    .where(eq(paiementsTable.statut, "annule"))
+    .orderBy(desc(paiementsTable.creeLe));
+
+  const recusLignes = await db.select().from(recusTable);
+  const recuOriginePourPaiement = new Map(recusLignes.filter((r) => r.type === "Recu").map((r) => [r.paiementId, r.id]));
+  const avoirNumeroParRecuOrigine = new Map(
+    recusLignes.filter((r) => r.type === "Avoir" && r.recuOrigineId !== null).map((r) => [r.recuOrigineId as number, r.numero])
+  );
+
+  const resultats = lignes.map((l) => {
+    const recuOrigineId = recuOriginePourPaiement.get(l.id);
+    const avoirNumero = recuOrigineId !== undefined ? avoirNumeroParRecuOrigine.get(recuOrigineId) ?? null : null;
+    return { ...l, avoirNumero };
+  });
+
+  return c.json({ resultats });
 });
 
 exportsRouter.get("/comptable/journal-encaissements", exigerRole("Administrateur", "Tresorier", "Comptable"), async (c) => {

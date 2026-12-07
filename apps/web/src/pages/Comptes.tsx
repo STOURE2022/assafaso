@@ -3,7 +3,19 @@ import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
+
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "numero", titre: "N° compte" },
+  { cle: "nomPayeur", titre: "Nom" },
+  { cle: "prenomsPayeur", titre: "Prénoms" },
+  { cle: "formule", titre: "Formule" },
+  { cle: "statut", titre: "Statut" },
+  { cle: "statutLabel", titre: "Statut de cotisation" },
+  { cle: "telephone", titre: "Téléphone" },
+  { cle: "resteTotal", titre: "Reste", type: "montant" },
+];
 
 interface LigneCompte {
   numero: number;
@@ -46,8 +58,32 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
   const [niveau, setNiveau] = useState("tous");
   const [vue, setVue] = useState<"tableau" | "cartes">("tableau");
   const [page, setPage] = useState(1);
+  const [exportEnCours, setExportEnCours] = useState(false);
 
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
+  const peutExporter = utilisateur.role !== "LectureSeule";
+
+  async function exporter(format: "csv" | "excel") {
+    setExportEnCours(true);
+    try {
+      const params = new URLSearchParams({ recherche, statut, formule, niveau });
+      const reponse = await api<{ resultats: Record<string, unknown>[] }>(`/exports/comptes?${params}`);
+      const options = {
+        nomFichier: `comptes.${format === "csv" ? "csv" : "xlsx"}`,
+        titre: "Comptes",
+        colonnes: COLONNES_EXPORT,
+        lignes: reponse.resultats,
+        typeAudit: "comptes",
+        filtres: { recherche, statut, formule, niveau },
+      };
+      if (format === "csv") await exporterCSV(options);
+      else await exporterExcel(options);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de l'export.");
+    } finally {
+      setExportEnCours(false);
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams({ recherche, statut, formule, niveau, page: String(page), taille: "25" });
@@ -82,6 +118,16 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
             <Link to="/rapport-import" className="text-sm font-semibold self-center">
               Rapport d'import
             </Link>
+          )}
+          {peutExporter && (
+            <>
+              <Button variante="secondaire" onClick={() => exporter("csv")} disabled={exportEnCours}>
+                ⬇ CSV
+              </Button>
+              <Button variante="secondaire" onClick={() => exporter("excel")} disabled={exportEnCours}>
+                ⬇ Excel
+              </Button>
+            </>
           )}
           {peutEcrire && (
             <Link to="/comptes/nouveau">

@@ -3,7 +3,21 @@ import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
+
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "compteNumero", titre: "N° compte" },
+  { cle: "nomPayeur", titre: "Nom" },
+  { cle: "prenomsPayeur", titre: "Prénoms" },
+  { cle: "datePaiement", titre: "Date", type: "date" },
+  { cle: "type", titre: "Type" },
+  { cle: "moisConcerne", titre: "Mois concerné" },
+  { cle: "montant", titre: "Montant", type: "montant" },
+  { cle: "mode", titre: "Mode" },
+  { cle: "statut", titre: "Statut" },
+  { cle: "motifAnnulation", titre: "Motif d'annulation" },
+];
 
 interface Suggestion {
   numero: number;
@@ -50,6 +64,28 @@ export function Paiements({ utilisateur }: { utilisateur: Utilisateur }) {
   const [motifAnnulation, setMotifAnnulation] = useState("");
 
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
+  const peutExporter = ["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role);
+  const [exportEnCours, setExportEnCours] = useState(false);
+
+  async function exporter(format: "csv" | "excel") {
+    setExportEnCours(true);
+    try {
+      const reponse = await api<{ resultats: Record<string, unknown>[] }>("/exports/paiements");
+      const options = {
+        nomFichier: `paiements.${format === "csv" ? "csv" : "xlsx"}`,
+        titre: "Paiements",
+        colonnes: COLONNES_EXPORT,
+        lignes: reponse.resultats,
+        typeAudit: "paiements",
+      };
+      if (format === "csv") await exporterCSV(options);
+      else await exporterExcel(options);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de l'export.");
+    } finally {
+      setExportEnCours(false);
+    }
+  }
 
   function rafraichir() {
     api<{ total: number; resultats: PaiementLigne[] }>("/paiements?taille=30")
@@ -128,6 +164,16 @@ export function Paiements({ utilisateur }: { utilisateur: Utilisateur }) {
           <p className="text-sm text-[var(--color-text-muted)] mt-1">{liste?.total ?? "…"} paiement(s)</p>
         </div>
         <div className="flex gap-2">
+          {peutExporter && (
+            <>
+              <Button variante="secondaire" onClick={() => exporter("csv")} disabled={exportEnCours}>
+                ⬇ CSV
+              </Button>
+              <Button variante="secondaire" onClick={() => exporter("excel")} disabled={exportEnCours}>
+                ⬇ Excel
+              </Button>
+            </>
+          )}
           {peutEcrire && (
             <Link to="/caisse">
               <Button variante="secondaire">Caisse et remises</Button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
 
 interface Cagnotte {
@@ -30,6 +31,14 @@ function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 
+const COLONNES_EXPORT: ColonneExport[] = [
+  { cle: "nom", titre: "Contributeur" },
+  { cle: "compteNumero", titre: "N° compte" },
+  { cle: "montant", titre: "Montant", type: "montant" },
+  { cle: "mode", titre: "Mode" },
+  { cle: "creeLe", titre: "Date", type: "date" },
+];
+
 export function DetailCagnotte({ utilisateur }: { utilisateur: Utilisateur }) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -42,6 +51,20 @@ export function DetailCagnotte({ utilisateur }: { utilisateur: Utilisateur }) {
   const [nouveauMode, setNouveauMode] = useState<string>("Especes");
 
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
+  const peutExporter = ["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role);
+
+  async function exporter(format: "csv" | "excel") {
+    if (!contributions || !cagnotte) return;
+    const options = {
+      nomFichier: `cagnotte-${cagnotte.titre.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${format === "csv" ? "csv" : "xlsx"}`,
+      titre: `Contributions — ${cagnotte.titre}`,
+      colonnes: COLONNES_EXPORT,
+      lignes: contributions as unknown as Record<string, unknown>[],
+      typeAudit: "cagnotte_contributions",
+    };
+    if (format === "csv") await exporterCSV(options);
+    else await exporterExcel(options);
+  }
 
   function charger() {
     api<{ cagnotte: Cagnotte; contributions: Contribution[]; collecte: number }>(`/cagnottes/${id}`)
@@ -127,7 +150,19 @@ export function DetailCagnotte({ utilisateur }: { utilisateur: Utilisateur }) {
       </div>
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-3.5">
-        <h2 className="text-base font-extrabold m-0">Contributions</h2>
+        <div className="flex justify-between items-center gap-2 flex-wrap">
+          <h2 className="text-base font-extrabold m-0">Contributions</h2>
+          {peutExporter && (
+            <div className="flex gap-2">
+              <Button variante="secondaire" onClick={() => exporter("csv")} disabled={contributions.length === 0}>
+                ⬇ CSV
+              </Button>
+              <Button variante="secondaire" onClick={() => exporter("excel")} disabled={contributions.length === 0}>
+                ⬇ Excel
+              </Button>
+            </div>
+          )}
+        </div>
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">

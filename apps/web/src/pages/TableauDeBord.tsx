@@ -95,6 +95,46 @@ const EXPORTS_COMPTABLE: ExportComptable[] = [
       { cle: "ecartMotif", titre: "Motif de l'écart" },
     ],
   },
+  {
+    cle: "avances",
+    libelle: "Cotisations perçues d'avance",
+    chemin: "/exports/rapport-retards",
+    cheminDonnees: "avances",
+    colonnes: [
+      { cle: "numero", titre: "N° compte" },
+      { cle: "nomPayeur", titre: "Nom" },
+      { cle: "prenomsPayeur", titre: "Prénoms" },
+      { cle: "avance", titre: "Avance", type: "montant" },
+    ],
+  },
+  {
+    cle: "paiements_annules",
+    libelle: "Paiements annulés et avoirs",
+    chemin: "/exports/comptable/paiements-annules",
+    colonnes: [
+      { cle: "compteNumero", titre: "N° compte" },
+      { cle: "nomPayeur", titre: "Nom" },
+      { cle: "prenomsPayeur", titre: "Prénoms" },
+      { cle: "type", titre: "Type" },
+      { cle: "moisConcerne", titre: "Mois concerné" },
+      { cle: "montant", titre: "Montant", type: "montant" },
+      { cle: "mode", titre: "Mode" },
+      { cle: "motifAnnulation", titre: "Motif d'annulation" },
+      { cle: "avoirNumero", titre: "N° d'avoir" },
+    ],
+  },
+  {
+    cle: "cagnottes",
+    libelle: "Cagnottes par collecte",
+    chemin: "/cagnottes",
+    colonnes: [
+      { cle: "titre", titre: "Titre" },
+      { cle: "statut", titre: "Statut" },
+      { cle: "objectif", titre: "Objectif", type: "montant" },
+      { cle: "collecte", titre: "Collecte / solde", type: "montant" },
+      { cle: "nbContributions", titre: "Nombre de contributions", type: "nombre" },
+    ],
+  },
 ];
 
 interface Kpi {
