@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
@@ -174,16 +174,54 @@ function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 
+const MARGE_GAUCHE = 46;
+const MARGE_DROITE = 56;
+const HAUT = 14;
+const BAS = 170;
+const LARGEUR_TOTALE = 600;
+const LARGEUR_TRACE = LARGEUR_TOTALE - MARGE_GAUCHE - MARGE_DROITE;
+
+function eurosArrondis(centimes: number): string {
+  return (centimes / 100).toLocaleString("fr-FR", { maximumFractionDigits: 0 }) + " €";
+}
+
+function arrondiLisible(valeur: number): number {
+  if (valeur <= 0) return 100;
+  const exposant = Math.pow(10, Math.floor(Math.log10(valeur)));
+  const fraction = valeur / exposant;
+  const fractionLisible = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+  return fractionLisible * exposant;
+}
+
 function GraphiqueEncaissements({ donnees }: { donnees: DonneesTableauDeBord["encaissementsParMois"] }) {
-  const max = Math.max(1, ...donnees.map((d) => Math.max(d.cotisation, d.adhesion))) * 1.15;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [surIndex, setSurIndex] = useState<number | null>(null);
+
+  const maxBrut = Math.max(1, ...donnees.map((d) => Math.max(d.cotisation, d.adhesion)));
+  const maxAxe = arrondiLisible(maxBrut * 1.15);
+  const hauteurTrace = BAS - HAUT;
+
+  const xPour = (i: number) => MARGE_GAUCHE + (donnees.length <= 1 ? 0 : (i / (donnees.length - 1)) * LARGEUR_TRACE);
+  const yPour = (valeur: number) => BAS - (valeur / maxAxe) * hauteurTrace;
+
   const chemin = (cle: "cotisation" | "adhesion") =>
-    donnees
-      .map((d, i) => {
-        const x = (i / (donnees.length - 1)) * 600;
-        const y = 170 - (d[cle] / max) * 150;
-        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
+    donnees.map((d, i) => `${i === 0 ? "M" : "L"}${xPour(i).toFixed(1)},${yPour(d[cle]).toFixed(1)}`).join(" ");
+
+  const TICKS = [0, 0.25, 0.5, 0.75, 1];
+
+  function gererSurvol(e: React.MouseEvent<SVGSVGElement>) {
+    const svg = svgRef.current;
+    if (!svg || donnees.length === 0) return;
+    const rect = svg.getBoundingClientRect();
+    const xSvg = ((e.clientX - rect.left) / rect.width) * LARGEUR_TOTALE;
+    const ratio = (xSvg - MARGE_GAUCHE) / LARGEUR_TRACE;
+    const index = Math.round(ratio * (donnees.length - 1));
+    setSurIndex(Math.max(0, Math.min(donnees.length - 1, index)));
+  }
+
+  const donneeSurvolee = surIndex !== null ? donnees[surIndex] : null;
+  const dernier = donnees.at(-1);
+  const positionTooltipPct = surIndex !== null ? (xPour(surIndex) / LARGEUR_TOTALE) * 100 : 0;
 
   return (
     <div>
@@ -194,12 +232,76 @@ function GraphiqueEncaissements({ donnees }: { donnees: DonneesTableauDeBord["en
           <span style={{ color: "var(--series-2)" }}>● Adhésions</span>
         </div>
       </div>
-      <svg viewBox="0 0 600 190" className="w-full" style={{ height: 200 }} role="img" aria-label="Encaissements mensuels, cotisations et adhésions">
-        <line x1="0" y1="170" x2="600" y2="170" stroke="var(--color-border)" />
-        <path d={chemin("cotisation")} fill="none" stroke="var(--series-1)" strokeWidth={2.5} />
-        <path d={chemin("adhesion")} fill="none" stroke="var(--series-2)" strokeWidth={2.5} />
-      </svg>
-      <div className="flex justify-between text-[11px] text-[var(--color-text-muted)] px-0.5">
+      <div style={{ position: "relative" }}>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${LARGEUR_TOTALE} 190`}
+          className="w-full"
+          style={{ height: 200, cursor: "crosshair" }}
+          role="img"
+          aria-label="Encaissements mensuels, cotisations et adhésions"
+          onMouseMove={gererSurvol}
+          onMouseLeave={() => setSurIndex(null)}
+        >
+          {TICKS.map((t) => {
+            const y = yPour(t * maxAxe);
+            return (
+              <g key={t}>
+                <line x1={MARGE_GAUCHE} y1={y} x2={LARGEUR_TOTALE - MARGE_DROITE + 6} y2={y} stroke="var(--color-border)" strokeWidth={1} />
+                <text x={MARGE_GAUCHE - 8} y={y} textAnchor="end" dominantBaseline="middle" className="fill-[var(--color-text-muted)]" fontSize={10}>
+                  {eurosArrondis(t * maxAxe)}
+                </text>
+              </g>
+            );
+          })}
+
+          <path d={chemin("cotisation")} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={chemin("adhesion")} fill="none" stroke="var(--series-2)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+
+          {dernier && (
+            <>
+              <circle cx={xPour(donnees.length - 1)} cy={yPour(dernier.cotisation)} r={4} fill="var(--series-1)" stroke="var(--color-surface)" strokeWidth={2} />
+              <circle cx={xPour(donnees.length - 1)} cy={yPour(dernier.adhesion)} r={4} fill="var(--series-2)" stroke="var(--color-surface)" strokeWidth={2} />
+              <text x={xPour(donnees.length - 1) + 8} y={yPour(dernier.cotisation)} dominantBaseline="middle" fontSize={11} fontWeight={700} className="fill-[var(--color-text)]">
+                {euros(dernier.cotisation)}
+              </text>
+              <text x={xPour(donnees.length - 1) + 8} y={yPour(dernier.adhesion)} dominantBaseline="middle" fontSize={11} fontWeight={700} className="fill-[var(--color-text)]">
+                {euros(dernier.adhesion)}
+              </text>
+            </>
+          )}
+
+          {donneeSurvolee && surIndex !== null && (
+            <>
+              <line x1={xPour(surIndex)} y1={HAUT} x2={xPour(surIndex)} y2={BAS} stroke="var(--color-text-muted)" strokeWidth={1} />
+              <circle cx={xPour(surIndex)} cy={yPour(donneeSurvolee.cotisation)} r={5} fill="var(--series-1)" stroke="var(--color-surface)" strokeWidth={2} />
+              <circle cx={xPour(surIndex)} cy={yPour(donneeSurvolee.adhesion)} r={5} fill="var(--series-2)" stroke="var(--color-surface)" strokeWidth={2} />
+            </>
+          )}
+        </svg>
+
+        {donneeSurvolee && surIndex !== null && (
+          <div
+            className="absolute top-1 pointer-events-none bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg shadow-lg px-3 py-2 text-xs"
+            style={{
+              left: `${positionTooltipPct}%`,
+              transform: `translateX(${surIndex < donnees.length / 2 ? "8px" : "calc(-100% - 8px)"})`,
+              minWidth: 120,
+            }}
+          >
+            <div className="font-extrabold mb-1">{MOIS_LIBELLES[surIndex]}</div>
+            <div className="flex justify-between gap-3">
+              <span style={{ color: "var(--series-1)" }}>● Cotisations</span>
+              <span className="font-bold text-[var(--color-text)]">{euros(donneeSurvolee.cotisation)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span style={{ color: "var(--series-2)" }}>● Adhésions</span>
+              <span className="font-bold text-[var(--color-text)]">{euros(donneeSurvolee.adhesion)}</span>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="flex justify-between text-[11px] text-[var(--color-text-muted)] px-0.5" style={{ marginLeft: MARGE_GAUCHE, marginRight: MARGE_DROITE }}>
         {MOIS_LIBELLES.map((m) => (
           <span key={m}>{m}</span>
         ))}
