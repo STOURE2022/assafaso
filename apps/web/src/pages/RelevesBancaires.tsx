@@ -47,6 +47,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
   const fichierRef = useRef<HTMLInputElement>(null);
 
   const [apercu, setApercu] = useState<{ nomFichier: string; lignes: LigneReleveParsee[]; erreurs: string[] } | null>(null);
+  const [nomFichierChoisi, setNomFichierChoisi] = useState<string | null>(null);
   const [analyseEnCours, setAnalyseEnCours] = useState(false);
   const [importEnCours, setImportEnCours] = useState(false);
   const [resultatImport, setResultatImport] = useState<string | null>(null);
@@ -94,6 +95,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
   async function choisirFichier(e: React.ChangeEvent<HTMLInputElement>) {
     const fichier = e.target.files?.[0];
     if (!fichier) return;
+    setNomFichierChoisi(fichier.name);
     setAnalyseEnCours(true);
     setErreur(null);
     setResultatImport(null);
@@ -122,6 +124,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
       );
       setApercu(null);
       if (fichierRef.current) fichierRef.current.value = "";
+      setNomFichierChoisi(null);
       chargerQueue();
       chargerImports();
     } catch (e) {
@@ -199,7 +202,29 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
       {peutEcrire && (
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-4">
           <h2 className="text-base font-extrabold m-0">Importer un relevé (CSV)</h2>
-          <input ref={fichierRef} type="file" accept=".csv,text/csv" onChange={choisirFichier} className="text-sm" />
+
+          <input ref={fichierRef} type="file" accept=".csv,text/csv" onChange={choisirFichier} className="sr-only" id="fichier-releve" />
+          <label
+            htmlFor="fichier-releve"
+            className="flex items-center gap-3.5 border border-dashed border-[var(--color-border)] rounded-xl px-4 py-4 cursor-pointer hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-2)] transition-colors"
+          >
+            <div className="w-10 h-10 rounded-lg bg-[var(--color-surface-2)] flex items-center justify-center flex-none">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="M17 8l-5-5-5 5" />
+                <path d="M12 3v12" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[var(--color-primary)]">
+                {nomFichierChoisi ? "Choisir un autre fichier" : "Choisir un fichier CSV"}
+              </div>
+              <div className="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
+                {nomFichierChoisi ?? "Glissez-déposez ou cliquez pour parcourir vos fichiers"}
+              </div>
+            </div>
+          </label>
+
           {analyseEnCours && <div className="text-sm text-[var(--color-text-muted)]">Analyse du fichier…</div>}
 
           {apercu && (
