@@ -78,6 +78,17 @@ function dateComplete(date: string | null): string {
   return `${annee}/${mois}/${jour}`;
 }
 
+/**
+ * Pour l'Adhésion (et "Autre"), moisConcerne ne porte qu'une année réelle :
+ * le mois/jour est un placeholder (01/01) posé par l'import, pas une vraie date.
+ * Afficher la date complète donnerait l'impression trompeuse d'un jour d'adhésion précis.
+ */
+function dateMoisConcerne(type: string, date: string | null): string {
+  if (!date) return "—";
+  if (type === "Cotisation") return dateComplete(date);
+  return date.slice(0, 4);
+}
+
 const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
 
 function construireGrille(donnees: FicheCompteData, annee: number) {
@@ -477,7 +488,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
-              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Mois concerné (AAAA/MM/JJ)</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Mois concerné</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Type</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Montant</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Statut</th>
@@ -487,7 +498,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
           <tbody>
             {donnees.paiements.slice(0, 24).map((p) => (
               <tr key={p.id}>
-                <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-mono">{dateComplete(p.moisConcerne)}</td>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-mono">{dateMoisConcerne(p.type, p.moisConcerne)}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.type}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-semibold">{euros(p.montant)}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.statut}</td>
