@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Button } from "../components/ui/Button";
-import { Input } from "../components/ui/Input";
+import { useNavigate } from "react-router-dom";
+import { AuthLayout } from "../components/auth/AuthLayout";
 import { api } from "../lib/api";
 
 export function Connexion({ onConnecte }: { onConnecte: () => void }) {
@@ -50,76 +49,74 @@ export function Connexion({ onConnecte }: { onConnecte: () => void }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-8">
-      <div className="w-full max-w-md flex flex-col gap-6">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-extrabold">A</div>
-          <div className="font-extrabold text-lg">ASOFASO</div>
+    <AuthLayout segments={[{ label: "Équipe", active: true, onClick: () => {} }, { label: "Adhérent", active: false, onClick: () => navigate("/espace-adherent/connexion") }]}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h2 className="auth-h2" style={{ margin: 0, fontSize: 26, fontWeight: 800 }}>
+            Connexion
+          </h2>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#4F6058" }}>
+            Administrateur, trésorier, secrétaire ou comptable : connectez-vous avec votre e-mail professionnel.
+          </p>
         </div>
 
-        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-8 flex flex-col gap-5">
-          <div>
-            <h1 className="m-0 text-xl font-extrabold">Connexion</h1>
-            <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-              Administrateur, trésorier, secrétaire ou comptable : connectez-vous avec votre e-mail professionnel.
-            </p>
-          </div>
-
-          {etape === 1 ? (
-            <form onSubmit={demanderCode} className="flex flex-col gap-3.5">
-              <Input
-                label="Adresse e-mail"
+        {etape === 1 ? (
+          <form onSubmit={demanderCode} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div>
+              <label className="auth-label" htmlFor="email">
+                Adresse e-mail
+              </label>
+              <input
+                id="email"
+                className="auth-fld"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="prenom.nom@asofaso.org"
-                erreur={erreur ?? undefined}
               />
-              <Button type="submit" disabled={enCours}>
-                {enCours ? "Connexion…" : "Continuer"}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={verifierCode} className="flex flex-col gap-3.5">
-              <div className="text-xs text-[var(--color-text-muted)] bg-[var(--color-surface-2)] rounded-lg px-3 py-2.5">
-                Un code à 6 chiffres a été envoyé. Il reste valable 10 minutes.
-              </div>
-              <Input
-                label="Code reçu"
+              {erreur && <div style={{ marginTop: 6, fontSize: 13, color: "#B3261E" }}>{erreur}</div>}
+            </div>
+            <button type="submit" className="auth-btn" disabled={enCours}>
+              {enCours ? "Connexion…" : "Continuer"}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={verifierCode} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div style={{ fontSize: 13, color: "#4F6058", background: "#F4F6F4", borderRadius: 10, padding: "10px 12px" }}>
+              Un code à 6 chiffres a été envoyé. Il reste valable 10 minutes.
+            </div>
+            <div>
+              <label className="auth-label" htmlFor="code">
+                Code reçu
+              </label>
+              <input
+                id="code"
+                className="auth-fld"
                 inputMode="numeric"
                 maxLength={6}
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="••••••"
-                className="text-center text-xl tracking-[0.3em]"
-                erreur={erreur ?? undefined}
+                style={{ textAlign: "center", fontSize: 20, letterSpacing: "0.3em" }}
               />
-              <Button type="submit" disabled={enCours}>
-                {enCours ? "Vérification…" : "Se connecter"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => setEtape(1)}
-                className="bg-transparent border-none text-[var(--color-text-muted)] text-xs cursor-pointer"
-              >
-                ← Changer d'adresse e-mail
-              </button>
-            </form>
-          )}
-
-          <div className="border-t border-[var(--color-border)] pt-4 text-xs text-[var(--color-text-muted)] flex flex-col gap-1.5">
-            <div>Pas encore de compte ? Contactez le trésorier de l'association.</div>
-            <div>
-              Vous êtes adhérent ?{" "}
-              <Link to="/espace-adherent/connexion" className="font-bold text-[var(--color-primary)]">
-                Accéder à l'espace adhérent
-              </Link>
+              {erreur && <div style={{ marginTop: 6, fontSize: 13, color: "#B3261E" }}>{erreur}</div>}
             </div>
-          </div>
+            <button type="submit" className="auth-btn" disabled={enCours}>
+              {enCours ? "Vérification…" : "Se connecter"}
+            </button>
+            <button type="button" onClick={() => setEtape(1)} className="auth-lnk" style={{ textDecoration: "none", color: "#4F6058", textAlign: "center" }}>
+              ← Changer d'adresse e-mail
+            </button>
+          </form>
+        )}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 16, borderTop: "1px solid #E3E8E4", fontSize: 14, lineHeight: 1.5, color: "#4F6058" }}>
+          Pas encore de compte ? Contactez le trésorier de l'association.
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

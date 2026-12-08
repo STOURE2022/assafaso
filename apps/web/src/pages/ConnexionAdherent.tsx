@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { AuthLayout } from "../components/auth/AuthLayout";
 import { api, ApiError } from "../lib/api";
 
 export function ConnexionAdherent({ onConnecte }: { onConnecte: () => void }) {
+  const navigate = useNavigate();
   const [numero, setNumero] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
+  const [afficherMotDePasse, setAfficherMotDePasse] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -24,54 +27,82 @@ export function ConnexionAdherent({ onConnecte }: { onConnecte: () => void }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-surface-2)] p-6">
-      <div className="w-full max-w-[420px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[20px] p-9 flex flex-col gap-5">
-        <div className="flex flex-col items-center gap-2.5 text-center">
-          <div className="w-11 h-11 rounded-xl bg-[var(--color-primary)] text-white flex items-center justify-center font-extrabold text-xl">A</div>
-          <h1 className="m-0 text-lg font-extrabold">Espace adhérent ASOFASO</h1>
-          <p className="m-0 text-[13px] text-[var(--color-text-muted)]">Consultez votre cotisation, vos reçus et vos coordonnées.</p>
+    <AuthLayout
+      segments={[
+        { label: "Équipe", active: false, onClick: () => navigate("/connexion") },
+        { label: "Adhérent", active: true, onClick: () => {} },
+      ]}
+    >
+      <form onSubmit={envoyer} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h2 className="auth-h2" style={{ margin: 0, fontSize: 26, fontWeight: 800 }}>
+            Espace adhérent
+          </h2>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#4F6058" }}>
+            Consultez votre cotisation, vos reçus et vos coordonnées.
+          </p>
         </div>
 
-        {erreur && <div className="text-sm text-[var(--color-danger)] text-center">{erreur}</div>}
+        {erreur && <div style={{ fontSize: 13, color: "#B3261E" }}>{erreur}</div>}
 
-        <form onSubmit={envoyer} className="flex flex-col gap-3.5">
-          <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+        <div>
+          <label className="auth-label" htmlFor="acc">
             N° de compte
-            <input
-              value={numero}
-              onChange={(e) => setNumero(e.target.value)}
-              placeholder="ex. 200101"
-              inputMode="numeric"
-              className="px-3.5 py-2.5 rounded-[10px] border border-[var(--color-border)] text-sm"
-            />
           </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+          <input
+            id="acc"
+            className="auth-fld"
+            type="text"
+            inputMode="numeric"
+            autoComplete="username"
+            value={numero}
+            onChange={(e) => setNumero(e.target.value)}
+            placeholder="ex. 200101"
+          />
+        </div>
+
+        <div>
+          <label className="auth-label" htmlFor="pwd">
             Mot de passe
+          </label>
+          <div style={{ position: "relative" }}>
             <input
-              type="password"
+              id="pwd"
+              className="auth-fld"
+              type={afficherMotDePasse ? "text" : "password"}
+              autoComplete="current-password"
               value={motDePasse}
               onChange={(e) => setMotDePasse(e.target.value)}
-              className="px-3.5 py-2.5 rounded-[10px] border border-[var(--color-border)] text-sm"
+              style={{ paddingRight: 52 }}
             />
-          </label>
-          <button
-            type="submit"
-            disabled={enCours}
-            className="bg-[var(--color-primary)] text-white border-none rounded-[10px] py-3 text-sm font-bold cursor-pointer disabled:opacity-60"
-          >
-            {enCours ? "Connexion…" : "Me connecter"}
-          </button>
-          <p className="m-0 text-xs text-[var(--color-text-muted)] text-center">
-            Mot de passe oublié ? Contactez le secrétariat pour qu'il vous en redonne un.
-          </p>
-          <p className="m-0 text-xs text-[var(--color-text-muted)] text-center">
+            <button
+              type="button"
+              onClick={() => setAfficherMotDePasse((v) => !v)}
+              aria-label="Afficher ou masquer le mot de passe"
+              style={{ position: "absolute", right: 2, top: 2, width: 44, height: 44, border: 0, background: "transparent", color: "#4F6058", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" className="auth-btn" disabled={enCours}>
+          {enCours ? "Connexion…" : "Me connecter"}
+        </button>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 16, borderTop: "1px solid #E3E8E4", fontSize: 14, lineHeight: 1.5, color: "#4F6058" }}>
+          <span>Mot de passe oublié ? Contactez le secrétariat pour qu'il vous en redonne un.</span>
+          <span>
             Pas encore d'accès ?{" "}
-            <Link to="/espace-adherent/creer-acces" className="font-bold text-[var(--color-primary)]">
+            <button type="button" className="auth-lnk" onClick={() => navigate("/espace-adherent/creer-acces")}>
               Créer mon accès
-            </Link>
-          </p>
-        </form>
-      </div>
-    </div>
+            </button>
+          </span>
+        </div>
+      </form>
+    </AuthLayout>
   );
 }
