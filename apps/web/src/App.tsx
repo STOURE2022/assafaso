@@ -38,6 +38,7 @@ import { MessagesGroupes } from "./pages/MessagesGroupes";
 import { DetailAnnonce } from "./pages/DetailAnnonce";
 import { RelevesBancaires } from "./pages/RelevesBancaires";
 import { DetailReleve } from "./pages/DetailReleve";
+import { DependantsEligibilite } from "./pages/DependantsEligibilite";
 
 export function App() {
   const { utilisateur, chargement, rafraichir, deconnexion } = useSession();
@@ -215,6 +216,16 @@ export function App() {
             element={
               ["Administrateur", "Tresorier", "Secretaire", "Comptable"].includes(utilisateur.role) ? (
                 <DetailCagnotte utilisateur={utilisateur} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="eligibilite-dependants"
+            element={
+              ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule"].includes(utilisateur.role) ? (
+                <DependantsEligibilite utilisateur={utilisateur} />
               ) : (
                 <Navigate to="/" replace />
               )

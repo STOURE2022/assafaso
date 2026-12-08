@@ -46,6 +46,7 @@ export function DemandesPersonnes() {
   const [actionOuverteId, setActionOuverteId] = useState<number | null>(null);
   const [typeAction, setTypeAction] = useState<"validation" | "refus" | null>(null);
   const [dateEntree, setDateEntree] = useState("");
+  const [lienParente, setLienParente] = useState("");
   const [motif, setMotif] = useState("");
   const [enCours, setEnCours] = useState(false);
 
@@ -66,6 +67,7 @@ export function DemandesPersonnes() {
     setActionOuverteId(id);
     setTypeAction("validation");
     setDateEntree("");
+    setLienParente("");
   }
 
   function ouvrirRefus(id: number) {
@@ -82,10 +84,10 @@ export function DemandesPersonnes() {
   }
 
   async function confirmerValidation(id: number) {
-    if (!dateEntree) return;
+    if (!dateEntree || !lienParente) return;
     setEnCours(true);
     try {
-      await api(`/demandes-personnes/${id}/valider`, { method: "POST", body: JSON.stringify({ dateEntree }) });
+      await api(`/demandes-personnes/${id}/valider`, { method: "POST", body: JSON.stringify({ dateEntree, lienParente }) });
       annulerAction();
       await charger();
     } catch (e) {
@@ -206,9 +208,20 @@ export function DemandesPersonnes() {
                               onChange={(e) => setDateEntree(e.target.value)}
                               className="px-2 py-1.5 rounded-lg border border-[var(--color-border)] text-xs"
                             />
+                            <select
+                              value={lienParente}
+                              onChange={(e) => setLienParente(e.target.value)}
+                              className="px-2 py-1.5 rounded-lg border border-[var(--color-border)] text-xs"
+                            >
+                              <option value="">Lien de parenté…</option>
+                              <option value="Enfant">Enfant</option>
+                              <option value="Conjoint">Conjoint</option>
+                              <option value="Parent">Parent</option>
+                              <option value="Autre">Autre</option>
+                            </select>
                             <button
                               onClick={() => confirmerValidation(d.id)}
-                              disabled={!dateEntree || enCours}
+                              disabled={!dateEntree || !lienParente || enCours}
                               className="bg-[var(--color-success)] text-white border-none rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
                             >
                               Confirmer

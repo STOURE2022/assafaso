@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -17,6 +17,8 @@ interface Personne {
   age: number | null;
   dateDeces: string | null;
   obsequesRapatriement: string | null;
+  lienParente: "Enfant" | "Conjoint" | "Parent" | "Autre" | null;
+  statutEligibiliteDependant: "Eligible" | "NonEligible" | "SursisAccorde" | "Regularisee" | "Exclue";
 }
 
 interface PaiementLigne {
@@ -140,6 +142,12 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
     await api("/dossiers-deces/signaler", { method: "POST", body: JSON.stringify({ personneId, dateDeces: dateDecesSaisie }) });
     setSignalementOuvertId(null);
     setDateDecesSaisie("");
+    const maj = await api<FicheCompteData>(`/comptes/${numero}`);
+    setDonnees(maj);
+  }
+
+  async function definirLienParente(personneId: number, lienParente: string) {
+    await api(`/comptes/personnes/${personneId}/lien-parente`, { method: "PUT", body: JSON.stringify({ lienParente }) });
     const maj = await api<FicheCompteData>(`/comptes/${numero}`);
     setDonnees(maj);
   }
@@ -274,6 +282,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Nom</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Âge</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Pays</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Lien</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Statut</th>
               {peutGererDeces && <th className="py-1.5 border-b border-[var(--color-border)]"></th>}
             </tr>
@@ -289,7 +298,44 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
                   <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.age ?? "—"}</td>
                   <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.pays ?? "—"}</td>
                   <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">
-                    {p.dateDeces ? <Badge statut="neutre">Décédé</Badge> : <Badge statut="succes">Vivant</Badge>}
+                    {p.role === "Personne à charge" ? (
+                      peutEcrire ? (
+                        <select
+                          value={p.lienParente ?? ""}
+                          onChange={(e) => definirLienParente(p.id, e.target.value)}
+                          className="px-1.5 py-1 rounded-lg border border-[var(--color-border)] text-xs"
+                        >
+                          <option value="">—</option>
+                          <option value="Enfant">Enfant</option>
+                          <option value="Conjoint">Conjoint</option>
+                          <option value="Parent">Parent</option>
+                          <option value="Autre">Autre</option>
+                        </select>
+                      ) : (
+                        (p.lienParente ?? "—")
+                      )
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">
+                    {p.dateDeces ? (
+                      <Badge statut="neutre">Décédé</Badge>
+                    ) : p.statutEligibiliteDependant && p.statutEligibiliteDependant !== "Eligible" ? (
+                      <Link to="/eligibilite-dependants" className="no-underline">
+                        <Badge statut={p.statutEligibiliteDependant === "Regularisee" ? "succes" : p.statutEligibiliteDependant === "SursisAccorde" ? "attention" : "danger"}>
+                          {p.statutEligibiliteDependant === "NonEligible"
+                            ? "Non éligible (21 ans)"
+                            : p.statutEligibiliteDependant === "SursisAccorde"
+                              ? "En sursis"
+                              : p.statutEligibiliteDependant === "Regularisee"
+                                ? "Régularisé"
+                                : "Exclu"}
+                        </Badge>
+                      </Link>
+                    ) : (
+                      <Badge statut="succes">Vivant</Badge>
+                    )}
                   </td>
                   {peutGererDeces && (
                     <td className="py-1.5 border-b border-[var(--color-border)] text-right">
@@ -310,7 +356,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
                 </tr>
                 {signalementOuvertId === p.id && (
                   <tr>
-                    <td colSpan={6} className="bg-[var(--color-danger-bg)] py-2.5 px-3 border-b border-[var(--color-border)]">
+                    <td colSpan={7} className="bg-[var(--color-danger-bg)] py-2.5 px-3 border-b border-[var(--color-border)]">
                       <div className="flex gap-2.5 items-end flex-wrap">
                         <label className="flex flex-col gap-1 text-xs font-semibold">
                           Date de décès

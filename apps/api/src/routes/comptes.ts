@@ -166,6 +166,8 @@ comptesRouter.get("/:numero", async (c) => {
           age: age(p.dateNaissance),
           dateDeces: p.dateDeces,
           obsequesRapatriement: p.obsequesRapatriement,
+          lienParente: p.lienParente,
+          statutEligibiliteDependant: p.statutEligibiliteDependant,
         })),
         paiements: lignesPaiements.map((p) => ({
           id: p.id,
@@ -327,6 +329,44 @@ comptesRouter.post("/:numero/reinitialiser-mot-de-passe", exigerRole("Administra
   });
 
   return c.json({ ok: true, motDePasseTemporaire });
+});
+
+const LIENS_PARENTE = ["Enfant", "Conjoint", "Parent", "Autre"] as const;
+
+/**
+ * Distingue un enfant d'un conjoint ou d'un parent à charge (voir
+ * lib/notifications.ts, verifierEligibiliteDependants) : seul un enfant est
+ * concerné par la règle d'éligibilité à 21 ans.
+ */
+comptesRouter.put("/personnes/:id/lien-parente", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+  const body = await c.req.json<{ lienParente?: string }>().catch(() => ({}) as { lienParente?: string });
+
+  if (!body.lienParente || !LIENS_PARENTE.includes(body.lienParente as (typeof LIENS_PARENTE)[number])) {
+    return c.json({ erreur: "Lien de parenté invalide." }, 400);
+  }
+
+  const db = createDb(c.env.DB);
+  const personne = (await db.select().from(personnesTable).where(eq(personnesTable.id, id)).limit(1))[0];
+  if (!personne) return c.json({ erreur: "Personne introuvable." }, 404);
+  if (personne.role !== "Personne à charge") {
+    return c.json({ erreur: "Le lien de parenté ne concerne que les personnes à charge." }, 400);
+  }
+
+  await db
+    .update(personnesTable)
+    .set({ lienParente: body.lienParente as (typeof LIENS_PARENTE)[number] })
+    .where(eq(personnesTable.id, id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "personne.definir_lien_parente",
+    cible: `personne:${id}`,
+    details: { lienParente: body.lienParente },
+  });
+
+  return c.json({ ok: true });
 });
 
 export default comptesRouter;

@@ -1,0 +1,1 @@
+ALTER TABLE `personnes` ADD `lien_parente` text;

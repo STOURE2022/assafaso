@@ -4,16 +4,21 @@ import {
   aRelancer,
   adhesionPayee,
   niveauRelance,
+  prochainNiveauAAlerter,
   resteAdhesion,
   type Compte,
+  type NiveauAlerteEligibilite,
   type Paiement,
 } from "@asofaso/core";
 import {
+  annonces as annoncesTable,
+  annoncesDestinataires,
   comptes as comptesTable,
   createDb,
   notifications as notificationsTable,
   paiements as paiementsTable,
   parametresAssociation,
+  personnes as personnesTable,
   preferencesNotification,
   relances as relancesTable,
   utilisateurs as utilisateursTable,
@@ -24,7 +29,14 @@ import { chargerParametresTarifs } from "./parametresTarifs";
 
 type Db = ReturnType<typeof createDb>;
 
-export type CategorieNotification = "resume_quotidien" | "paiement_recu" | "espece_agee" | "compte_relancer" | "import_termine" | "ecart_remise";
+export type CategorieNotification =
+  | "resume_quotidien"
+  | "paiement_recu"
+  | "espece_agee"
+  | "compte_relancer"
+  | "import_termine"
+  | "ecart_remise"
+  | "dependant_eligibilite";
 
 interface MetaCategorie {
   titre: string;
@@ -67,6 +79,11 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
     titre: "Écart constaté sur une remise en banque",
     libelleRoles: "Trésorier, Administrateur",
     roles: ["Administrateur", "Tresorier"],
+  },
+  dependant_eligibilite: {
+    titre: "Personne à charge approchant ou ayant atteint 21 ans",
+    libelleRoles: "Administrateur, Trésorier, Secrétaire",
+    roles: ["Administrateur", "Tresorier", "Secretaire"],
   },
 };
 
@@ -126,11 +143,84 @@ function euros(centimes: number): string {
  * la mesure où `dernierNiveauNotifie` n'avance qu'une fois par exécution — relancer
  * plusieurs fois le même jour ne renotifie pas un niveau déjà signalé.
  */
+/**
+ * Éligibilité des personnes à charge à 21 ans (règle ajoutée après coup) :
+ * notifie le personnel et le compte parent (dans l'app) à chaque nouveau
+ * seuil franchi (6 mois, 3 mois, puis « non éligible » à 21 ans), sans
+ * jamais redescendre ni renotifier un seuil déjà signalé. Les décisions de
+ * l'administration (sursis, régularisation, exclusion) se prennent ensuite
+ * depuis l'écran dédié — cette fonction ne fait que détecter et alerter.
+ */
+export async function verifierEligibiliteDependants(db: Db): Promise<number> {
+  const maintenant = new Date();
+  // Seuls les enfants sont visés : un conjoint ou un parent à charge peut
+  // légitimement avoir plus de 21 ans sans que la règle ne s'applique.
+  const dependants = (await db.select().from(personnesTable)).filter(
+    (p) =>
+      p.role === "Personne à charge" &&
+      p.lienParente === "Enfant" &&
+      !!p.dateNaissance &&
+      p.statutEligibiliteDependant !== "Regularisee" &&
+      p.statutEligibiliteDependant !== "Exclue"
+  );
+
+  let nbAlertes = 0;
+  for (const p of dependants) {
+    const niveau = prochainNiveauAAlerter(p.dateNaissance!, maintenant, p.derniereAlerteEligibilite as NiveauAlerteEligibilite);
+    if (!niveau) continue;
+
+    const maj: Record<string, unknown> = { derniereAlerteEligibilite: niveau };
+    if (niveau === "NonEligible") maj.statutEligibiliteDependant = "NonEligible";
+    await db.update(personnesTable).set(maj).where(eq(personnesTable.id, p.id));
+
+    const suite =
+      niveau === "Alerte6Mois"
+        ? "atteindra 21 ans dans environ 6 mois"
+        : niveau === "Alerte3Mois"
+          ? "atteindra 21 ans dans environ 3 mois"
+          : "a atteint 21 ans et n'est plus éligible comme personne à charge sans décision de l'administration";
+    const titre = `${p.prenom} ${p.nom} ${niveau === "NonEligible" ? "a atteint 21 ans" : "approche de 21 ans"}`;
+    const message = `Compte N° ${p.compteNumero} — ${p.prenom} ${p.nom} ${suite}.`;
+
+    await notifierRole(db, "dependant_eligibilite", { titre, message, lien: `/comptes/${p.compteNumero}` });
+
+    // Alerte au parent, dans son espace adhérent (réutilise l'infrastructure des messages groupés, section 5.3).
+    const maintenantIso = maintenant.toISOString();
+    const insertionAnnonce = await db
+      .insert(annoncesTable)
+      .values({
+        titre,
+        message: `${p.prenom} ${p.nom} ${suite}. Contactez le secrétariat pour toute question.`,
+        canalEmail: false,
+        canalApp: true,
+        filtreType: "Manuel",
+        filtreResume: "Alerte automatique — éligibilité personne à charge (21 ans)",
+        nbDestinataires: 1,
+        nbExclus: 0,
+        creePar: null,
+        creeLe: maintenantIso,
+      })
+      .returning({ id: annoncesTable.id });
+    await db.insert(annoncesDestinataires).values({
+      annonceId: insertionAnnonce[0]!.id,
+      compteNumero: p.compteNumero,
+      canal: "DansApp",
+      statut: "Envoye",
+      creeLe: maintenantIso,
+    });
+
+    nbAlertes++;
+  }
+
+  return nbAlertes;
+}
+
 export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
   comptesARelancer: number;
   niveauxAtteints: number[];
   remisesADeposer: number;
   especesAgees: number;
+  alertesEligibiliteDependants: number;
 }> {
   const { params, jourLimite } = await chargerParametresTarifs(d1);
   const param = (await db.select().from(parametresAssociation).where(eq(parametresAssociation.id, 1)).limit(1))[0];
@@ -225,5 +315,13 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
     });
   }
 
-  return { comptesARelancer, niveauxAtteints: niveauxAtteints.map((n) => n.niveau), remisesADeposer, especesAgees };
+  const alertesEligibiliteDependants = await verifierEligibiliteDependants(db);
+
+  return {
+    comptesARelancer,
+    niveauxAtteints: niveauxAtteints.map((n) => n.niveau),
+    remisesADeposer,
+    especesAgees,
+    alertesEligibiliteDependants,
+  };
 }

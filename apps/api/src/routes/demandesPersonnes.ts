@@ -41,12 +41,17 @@ demandesRouter.get("/", async (c) => {
   return c.json({ resultats });
 });
 
+const LIENS_PARENTE = ["Enfant", "Conjoint", "Parent", "Autre"] as const;
+
 demandesRouter.post("/:id/valider", async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const id = Number(c.req.param("id"));
-  const body = await c.req.json<{ dateEntree?: string }>().catch(() => ({}) as { dateEntree?: string });
+  const body = await c.req.json<{ dateEntree?: string; lienParente?: string }>().catch(() => ({}) as { dateEntree?: string; lienParente?: string });
   const dateEntree = (body.dateEntree ?? "").trim();
   if (!dateEntree) return c.json({ erreur: "La date d'entrée est requise." }, 400);
+  if (!body.lienParente || !LIENS_PARENTE.includes(body.lienParente as (typeof LIENS_PARENTE)[number])) {
+    return c.json({ erreur: "Le lien de parenté (enfant, conjoint, parent, autre) est requis." }, 400);
+  }
 
   const db = createDb(c.env.DB);
   const demande = (await db.select().from(demandesPersonnes).where(eq(demandesPersonnes.id, id)).limit(1))[0];
@@ -62,6 +67,7 @@ demandesRouter.post("/:id/valider", async (c) => {
     dateEntree,
     dateNaissance: demande.dateNaissance,
     pays: demande.pays,
+    lienParente: body.lienParente as (typeof LIENS_PARENTE)[number],
   });
 
   const maintenant = new Date().toISOString();
@@ -74,7 +80,7 @@ demandesRouter.post("/:id/valider", async (c) => {
     utilisateurId: utilisateur.id,
     action: "demandes_personnes.valider",
     cible: `compte:${demande.compteNumero}`,
-    details: { demandeId: id, nom: demande.nom, prenom: demande.prenom, dateEntree },
+    details: { demandeId: id, nom: demande.nom, prenom: demande.prenom, dateEntree, lienParente: body.lienParente },
   });
 
   return c.json({ ok: true });

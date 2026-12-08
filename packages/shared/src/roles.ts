@@ -33,6 +33,11 @@ export const DOMAINES: Domaine[] = [
   { cle: "messages_groupes", libelle: "Messages groupés", acces: { Administrateur: "E", Tresorier: "L", Secretaire: "E" } },
   { cle: "dossiers_deces", libelle: "Dossiers de décès et documents", acces: { Administrateur: "E", Secretaire: "E" } },
   { cle: "demandes_personnes", libelle: "Demandes de personnes", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "E" } },
+  {
+    cle: "eligibilite_dependants",
+    libelle: "Éligibilité des personnes à charge (21 ans)",
+    acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L", LectureSeule: "L" },
+  },
   { cle: "cagnottes", libelle: "Cagnottes de solidarité", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L" } },
   { cle: "assemblees", libelle: "Assemblées", acces: { Administrateur: "E", Tresorier: "L", Secretaire: "E", LectureSeule: "L" } },
   { cle: "exports", libelle: "Exports Excel et CSV", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "E", Comptable: "E" } },

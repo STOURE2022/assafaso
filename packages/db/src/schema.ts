@@ -170,6 +170,28 @@ export const personnes = sqliteTable(
     pays: text("pays"),
     dateDeces: text("date_deces"),
     obsequesRapatriement: text("obseques_rapatriement"),
+    // Lien avec le titulaire, pour une "Personne à charge" (nul tant que non
+    // renseigné) : distingue un enfant (seul concerné par la règle des 21 ans
+    // ci-dessous) d'un conjoint ou d'un parent à charge, eux aussi possibles
+    // sur un compte Famille mais jamais visés par cette règle.
+    lienParente: text("lien_parente", { enum: ["Enfant", "Conjoint", "Parent", "Autre"] }),
+    // Éligibilité des personnes à charge à 21 ans (règle ajoutée après coup,
+    // hors cahier des charges initial) : badge + alertes automatiques
+    // (6 mois, 3 mois, puis « non éligible » à 21 ans tout juste), décision
+    // de l'administration ensuite (sursis une seule fois, régularisation ou
+    // exclusion). Ne s'applique qu'aux rôles "Personne à charge".
+    statutEligibiliteDependant: text("statut_eligibilite_dependant", {
+      enum: ["Eligible", "NonEligible", "SursisAccorde", "Regularisee", "Exclue"],
+    })
+      .notNull()
+      .default("Eligible"),
+    sursisJusquau: text("sursis_jusquau"),
+    sursisUtilise: integer("sursis_utilise", { mode: "boolean" }).notNull().default(false),
+    derniereAlerteEligibilite: text("derniere_alerte_eligibilite", {
+      enum: ["Aucune", "Alerte6Mois", "Alerte3Mois", "NonEligible"],
+    })
+      .notNull()
+      .default("Aucune"),
   },
   (t) => [index("idx_personnes_compte").on(t.compteNumero)]
 );
@@ -404,7 +426,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite"],
     }).notNull(),
     titre: text("titre").notNull(),
     message: text("message"),
@@ -424,7 +446,7 @@ export const preferencesNotification = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite"],
     }).notNull(),
     dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
     push: integer("push", { mode: "boolean" }).notNull().default(false),

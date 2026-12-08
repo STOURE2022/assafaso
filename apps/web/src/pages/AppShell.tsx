@@ -17,6 +17,7 @@ function cheminDomaine(cle: string): string | null {
   if (cle === "cagnottes") return "/cagnottes";
   if (cle === "messages_groupes") return "/messages-groupes";
   if (cle === "releves_bancaires") return "/releves-bancaires";
+  if (cle === "eligibilite_dependants") return "/eligibilite-dependants";
   return null;
 }
 
