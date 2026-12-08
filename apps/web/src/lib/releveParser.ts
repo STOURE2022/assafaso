@@ -1,0 +1,128 @@
+/**
+ * Analyse d'un relevé bancaire CSV côté navigateur (section 5.5) — ménage le
+ * CPU du Worker. Tolère les exports français usuels : séparateur « ; » ou
+ * « , », montants avec virgule décimale et espaces milliers, dates
+ * JJ/MM/AAAA ou AAAA-MM-JJ, colonnes Débit/Crédit séparées ou un seul Montant.
+ */
+
+export interface LigneReleveParsee {
+  date: string; // AAAA-MM-JJ
+  libelle: string;
+  montant: number; // centimes, signé (positif = crédit)
+  empreinte: string;
+}
+
+export interface ResultatParsing {
+  lignes: LigneReleveParsee[];
+  erreurs: string[];
+}
+
+function detecterSeparateur(enteteBrute: string): string {
+  const nbPointVirgule = (enteteBrute.match(/;/g) ?? []).length;
+  const nbVirgule = (enteteBrute.match(/,/g) ?? []).length;
+  return nbPointVirgule >= nbVirgule ? ";" : ",";
+}
+
+function analyserLigneCsv(ligne: string, separateur: string): string[] {
+  const champs: string[] = [];
+  let champActuel = "";
+  let dansGuillemets = false;
+  for (let i = 0; i < ligne.length; i++) {
+    const car = ligne[i]!;
+    if (car === '"') {
+      if (dansGuillemets && ligne[i + 1] === '"') {
+        champActuel += '"';
+        i++;
+      } else {
+        dansGuillemets = !dansGuillemets;
+      }
+    } else if (car === separateur && !dansGuillemets) {
+      champs.push(champActuel);
+      champActuel = "";
+    } else {
+      champActuel += car;
+    }
+  }
+  champs.push(champActuel);
+  return champs.map((c) => c.trim());
+}
+
+function normaliserEntete(texte: string): string {
+  return texte
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function parserMontant(texte: string): number | null {
+  const nettoye = texte
+    .replace(/[€\s ]/g, "")
+    .replace(/\./g, (m, offset, chaine) => (chaine.indexOf(",") > offset ? "" : m)) // point = séparateur de milliers si une virgule suit
+    .replace(",", ".");
+  if (!nettoye || nettoye === "-") return null;
+  const valeur = Number(nettoye);
+  if (Number.isNaN(valeur)) return null;
+  return Math.round(valeur * 100);
+}
+
+function parserDate(texte: string): string | null {
+  const t = texte.trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
+  return null;
+}
+
+async function empreinteDeLigne(date: string, montant: number, libelle: string): Promise<string> {
+  const source = `${date}|${montant}|${libelle.trim().toLowerCase()}`;
+  const octets = new TextEncoder().encode(source);
+  const digest = await crypto.subtle.digest("SHA-256", octets);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function parserReleveCsv(texteFichier: string): Promise<ResultatParsing> {
+  const lignesBrutes = texteFichier.split(/\r\n|\n|\r/).filter((l) => l.trim().length > 0);
+  if (lignesBrutes.length < 2) return { lignes: [], erreurs: ["Fichier vide ou sans en-tête."] };
+
+  const separateur = detecterSeparateur(lignesBrutes[0]!);
+  const entetes = analyserLigneCsv(lignesBrutes[0]!, separateur).map(normaliserEntete);
+
+  const idxDate = entetes.findIndex((e) => e.includes("date"));
+  const idxLibelle = entetes.findIndex((e) => e.includes("libell") || e.includes("intitul") || e.includes("description"));
+  const idxMontant = entetes.findIndex((e) => e === "montant" || e.includes("montant"));
+  const idxDebit = entetes.findIndex((e) => e.includes("debit"));
+  const idxCredit = entetes.findIndex((e) => e.includes("credit"));
+
+  const erreurs: string[] = [];
+  if (idxDate === -1) erreurs.push("Colonne « Date » introuvable.");
+  if (idxLibelle === -1) erreurs.push("Colonne « Libellé » introuvable.");
+  if (idxMontant === -1 && idxDebit === -1 && idxCredit === -1) erreurs.push("Aucune colonne « Montant », « Débit » ou « Crédit » trouvée.");
+  if (erreurs.length > 0) return { lignes: [], erreurs };
+
+  const lignes: LigneReleveParsee[] = [];
+  for (let i = 1; i < lignesBrutes.length; i++) {
+    const champs = analyserLigneCsv(lignesBrutes[i]!, separateur);
+    const date = parserDate(champs[idxDate] ?? "");
+    const libelle = (champs[idxLibelle] ?? "").trim();
+    if (!date || !libelle) continue;
+
+    let montant: number | null = null;
+    if (idxMontant !== -1) {
+      montant = parserMontant(champs[idxMontant] ?? "");
+    } else {
+      const credit = idxCredit !== -1 ? parserMontant(champs[idxCredit] ?? "") : null;
+      const debit = idxDebit !== -1 ? parserMontant(champs[idxDebit] ?? "") : null;
+      montant = credit && credit !== 0 ? credit : debit ? -Math.abs(debit) : null;
+    }
+    if (montant === null || montant === 0) continue;
+
+    lignes.push({ date, libelle, montant, empreinte: await empreinteDeLigne(date, montant, libelle) });
+  }
+
+  if (lignes.length === 0) erreurs.push("Aucune ligne exploitable n'a été trouvée dans le fichier.");
+  return { lignes, erreurs };
+}

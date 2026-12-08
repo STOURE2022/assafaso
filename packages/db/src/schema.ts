@@ -71,6 +71,11 @@ export const parametresAssociation = sqliteTable("parametres_association", {
   modeleRelanceNiveau4: text("modele_relance_niveau4"),
   envoiAutomatique: integer("envoi_automatique", { mode: "boolean" }).notNull().default(false),
   signatureTresorier: text("signature_tresorier"),
+  // Rapprochement bancaire (section 5.5) : réglage présent mais désactivé par
+  // défaut — aucune écriture automatique tant que l'Administrateur ne l'active
+  // pas explicitement depuis l'écran Paramètres.
+  validationAutoReleveActive: integer("validation_auto_releve_active", { mode: "boolean" }).notNull().default(false),
+  seuilValidationAutoReleve: integer("seuil_validation_auto_releve").notNull().default(90),
   modifieLe: text("modifie_le").notNull(),
   modifiePar: integer("modifie_par").references(() => utilisateurs.id),
 });
@@ -206,6 +211,9 @@ export const paiements = sqliteTable(
     saisiPar: integer("saisi_par").references(() => utilisateurs.id),
     validePar: integer("valide_par").references(() => utilisateurs.id),
     remiseId: integer("remise_id").references(() => remisesBanque.id),
+    // Rapprochement bancaire (section 5.5) : renseigné quand ce paiement a été
+    // créé à partir d'une ligne de relevé importée (origine "releve_bancaire").
+    releveLigneId: integer("releve_ligne_id").references(() => relevesLignes.id),
     creeLe: text("cree_le").notNull(),
   },
   (t) => [
@@ -555,5 +563,51 @@ export const annoncesDestinataires = sqliteTable(
   (t) => [
     index("idx_annonces_destinataires_annonce").on(t.annonceId),
     index("idx_annonces_destinataires_compte_canal").on(t.compteNumero, t.canal),
+  ]
+);
+
+/**
+ * Import de relevés bancaires et rapprochement (section 5.5) : un import =
+ * un fichier déposé (CSV pour cette première version). `nbDoublons` compte
+ * les lignes déjà vues lors d'un import précédent (même empreinte), jamais
+ * réinsérées.
+ */
+export const relevesBancaires = sqliteTable("releves_bancaires", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nomFichier: text("nom_fichier").notNull(),
+  nbLignes: integer("nb_lignes").notNull().default(0),
+  nbDoublons: integer("nb_doublons").notNull().default(0),
+  nbRapprocheesAuto: integer("nb_rapprochees_auto").notNull().default(0),
+  importePar: integer("importe_par").references(() => utilisateurs.id),
+  creeLe: text("cree_le").notNull(),
+});
+
+/**
+ * Une ligne par écriture du relevé. `empreinte` (date+montant+libellé) sert à
+ * la détection de doublons entre imports. Les montants négatifs (débits,
+ * dépenses de l'association) sont hors périmètre du rapprochement cotisations.
+ */
+export const relevesLignes = sqliteTable(
+  "releves_lignes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    releveId: integer("releve_id")
+      .notNull()
+      .references(() => relevesBancaires.id),
+    date: text("date").notNull(),
+    libelle: text("libelle").notNull(),
+    montant: integer("montant").notNull(),
+    empreinte: text("empreinte").notNull(),
+    statut: text("statut", { enum: ["NonRapprochee", "Rapprochee", "HorsPerimetre", "Ignoree"] })
+      .notNull()
+      .default("NonRapprochee"),
+    compteSuggereNumero: integer("compte_suggere_numero").references(() => comptes.numero),
+    scoreSuggestion: integer("score_suggestion").notNull().default(0),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [
+    index("idx_releves_lignes_releve").on(t.releveId),
+    index("idx_releves_lignes_empreinte").on(t.empreinte),
+    index("idx_releves_lignes_statut").on(t.statut),
   ]
 );

@@ -40,6 +40,8 @@ const CHAMPS_MODIFIABLES = [
   "modeleRelanceNiveau4",
   "envoiAutomatique",
   "signatureTresorier",
+  "validationAutoReleveActive",
+  "seuilValidationAutoReleve",
 ] as const;
 
 parametres.put("/", async (c) => {

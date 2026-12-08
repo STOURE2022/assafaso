@@ -36,6 +36,8 @@ import { DemandesPersonnes } from "./pages/DemandesPersonnes";
 import { Utilisateurs } from "./pages/Utilisateurs";
 import { MessagesGroupes } from "./pages/MessagesGroupes";
 import { DetailAnnonce } from "./pages/DetailAnnonce";
+import { RelevesBancaires } from "./pages/RelevesBancaires";
+import { DetailReleve } from "./pages/DetailReleve";
 
 export function App() {
   const { utilisateur, chargement, rafraichir, deconnexion } = useSession();
@@ -217,6 +219,20 @@ export function App() {
                 <Navigate to="/" replace />
               )
             }
+          />
+          <Route
+            path="releves-bancaires"
+            element={
+              ["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role) ? (
+                <RelevesBancaires utilisateur={utilisateur} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="releves-bancaires/:id"
+            element={["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role) ? <DetailReleve /> : <Navigate to="/" replace />}
           />
           <Route
             path="messages-groupes"

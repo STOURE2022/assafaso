@@ -22,6 +22,8 @@ interface ParametresAssociation {
   seuilNiveau3: number;
   seuilNiveau4: number;
   modeleRelanceNiveau1: string | null;
+  validationAutoReleveActive: boolean;
+  seuilValidationAutoReleve: number;
 }
 
 function euros(centimes: number): string {
@@ -150,6 +152,45 @@ export function Parametres() {
           <div className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">Modèle — niveau 1</div>
           <div className="bg-[var(--color-surface-2)] rounded-lg px-3.5 py-3 text-[13px] font-mono">{donnees.modeleRelanceNiveau1}</div>
         </div>
+      </section>
+
+      <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="text-base font-extrabold m-0">Relevés bancaires — validation automatique</h2>
+        <p className="text-sm text-[var(--color-text-muted)] m-0 max-w-lg">
+          Désactivée par défaut : chaque ligne de relevé importée reste à valider par le personnel. Si activée, une
+          ligne dont la suggestion atteint le seuil ci-dessous crée directement le paiement, sans intervention.
+        </p>
+        {!edition ? (
+          <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">Validation automatique</dt>
+            <dd className="font-semibold m-0">{donnees.validationAutoReleveActive ? "Activée" : "Désactivée"}</dd>
+            <dt className="text-[var(--color-text-muted)]">Seuil de score requis</dt>
+            <dd className="font-semibold m-0">{donnees.seuilValidationAutoReleve}/100</dd>
+          </dl>
+        ) : (
+          <div className="flex flex-col gap-3 max-w-md">
+            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={brouillon?.validationAutoReleveActive ?? false}
+                onChange={(e) => setBrouillon((b) => (b ? { ...b, validationAutoReleveActive: e.target.checked } : b))}
+                className="w-4 h-4"
+              />
+              Activer la validation automatique
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold max-w-[200px]">
+              Seuil de score (0-100)
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={brouillon?.seuilValidationAutoReleve ?? 90}
+                onChange={(e) => setBrouillon((b) => (b ? { ...b, seuilValidationAutoReleve: Number(e.target.value) } : b))}
+                className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+              />
+            </label>
+          </div>
+        )}
       </section>
 
       <div className="flex justify-end gap-2.5 sticky bottom-4">
