@@ -112,6 +112,23 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
 
   const grille = useMemo(() => (donnees ? construireGrille(donnees, annee) : []), [donnees, annee]);
 
+  // Dû / Payé / Reste recalculés pour l'année choisie (jamais figés sur la situation globale) :
+  // seuls les mois de la période de cotisation déjà atteints comptent comme dus, les paiements
+  // comptent pour le mois qu'ils couvrent, quelle que soit la date de leur saisie.
+  const statsAnnee = useMemo(() => {
+    if (!donnees) return { du: 0, paye: 0, reste: 0 };
+    let du = 0;
+    let paye = 0;
+    for (let m = 1; m <= 12; m++) {
+      const mois = `${annee}-${String(m).padStart(2, "0")}-01`;
+      const dansPeriode = mois >= donnees.debutCotisation && (!donnees.finCotisation || mois <= donnees.finCotisation);
+      if (dansPeriode && mois <= donnees.detail.moisRef) du += donnees.detail.tarif;
+      const paiement = donnees.paiements.find((p) => p.type === "Cotisation" && p.moisConcerne === mois && p.statut === "valide");
+      if (paiement) paye += paiement.montant;
+    }
+    return { du, paye, reste: Math.max(0, du - paye) };
+  }, [donnees, annee]);
+
   if (erreur) return <div className="text-sm text-[var(--color-danger)]">{erreur}</div>;
   if (!donnees) return <div className="text-sm text-[var(--color-text-muted)]">Chargement…</div>;
 
@@ -229,21 +246,32 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
         </div>
       )}
 
+      <div className="flex justify-between items-center flex-wrap gap-2">
+        <span className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide">Situation sur l'année</span>
+        <select value={annee} onChange={(e) => setAnnee(Number(e.target.value))} className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1.5">
+          {[annee - 1, annee, annee + 1].map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
-          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Dû</div>
-          <div className="text-xl font-extrabold mt-1">{euros(donnees.detail.du)}</div>
+          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Dû ({annee})</div>
+          <div className="text-xl font-extrabold mt-1">{euros(statsAnnee.du)}</div>
         </div>
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
-          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Payé</div>
-          <div className="text-xl font-extrabold mt-1">{euros(donnees.detail.paye)}</div>
+          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Payé ({annee})</div>
+          <div className="text-xl font-extrabold mt-1">{euros(statsAnnee.paye)}</div>
         </div>
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
-          <div className="text-xs font-semibold text-[var(--color-danger)]">Reste</div>
-          <div className="text-xl font-extrabold mt-1 text-[var(--color-danger)]">{euros(donnees.detail.resteTotal)}</div>
+          <div className="text-xs font-semibold text-[var(--color-danger)]">Reste ({annee})</div>
+          <div className="text-xl font-extrabold mt-1 text-[var(--color-danger)]">{euros(statsAnnee.reste)}</div>
         </div>
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
-          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Niveau de relance</div>
+          <div className="text-xs font-semibold text-[var(--color-text-muted)]">Niveau de relance (actuel)</div>
           <div className="text-xl font-extrabold mt-1">{donnees.detail.niveau}</div>
         </div>
       </div>
@@ -251,13 +279,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
         <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
           <h2 className="text-base font-extrabold m-0">Grille annuelle</h2>
-          <select value={annee} onChange={(e) => setAnnee(Number(e.target.value))} className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1.5">
-            {[annee - 1, annee, annee + 1].map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
+          <span className="text-sm font-bold text-[var(--color-text-muted)]">{annee}</span>
         </div>
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
           {grille.map((m) => (
