@@ -72,7 +72,11 @@ app.route("/api/releves", relevesRouter);
 app.get("*", async (c) => {
   const reponse = await c.env.ASSETS.fetch(c.req.raw);
   if (reponse.status === 404) {
-    return c.env.ASSETS.fetch(new URL("/index.html", c.req.url).href);
+    const page = await c.env.ASSETS.fetch(new URL("/index.html", c.req.url).href);
+    // Les en-têtes d'une réponse obtenue via un sous-fetch (binding ASSETS) sont
+    // immuables : secureHeaders() ci-dessus plante sinon en tentant de les
+    // compléter. On reconstruit une réponse avec des en-têtes modifiables.
+    return new Response(page.body, { status: page.status, statusText: page.statusText, headers: page.headers });
   }
   return reponse;
 });
