@@ -71,6 +71,13 @@ function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 
+/** Date complète année/mois/jour (jamais tronquée au mois seul). */
+function dateComplete(date: string | null): string {
+  if (!date) return "—";
+  const [annee, mois, jour] = date.slice(0, 10).split("-");
+  return `${annee}/${mois}/${jour}`;
+}
+
 const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
 
 function construireGrille(donnees: FicheCompteData, annee: number) {
@@ -470,7 +477,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
-              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Mois</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Mois concerné (AAAA/MM/JJ)</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Type</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Montant</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Statut</th>
@@ -480,7 +487,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
           <tbody>
             {donnees.paiements.slice(0, 24).map((p) => (
               <tr key={p.id}>
-                <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.moisConcerne?.slice(0, 7) ?? "—"}</td>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-mono">{dateComplete(p.moisConcerne)}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.type}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-semibold">{euros(p.montant)}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.statut}</td>
