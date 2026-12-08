@@ -510,3 +510,50 @@ export const relances = sqliteTable(
   },
   (t) => [index("idx_relances_compte").on(t.compteNumero), index("idx_relances_date").on(t.date)]
 );
+
+/**
+ * Messages groupés / annonces (section 5.3) : envoi immédiat uniquement pour
+ * cette première version (pas d'envoi planifié). `filtreResume` garde une
+ * trace lisible de l'audience visée pour l'historique, même si les comptes
+ * changent ensuite. `nbExclus` ne compte que les exclusions du canal e-mail
+ * (consentement ou e-mail manquant) : le canal « dans l'app » n'exclut personne.
+ */
+export const annonces = sqliteTable(
+  "annonces",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    titre: text("titre").notNull(),
+    message: text("message").notNull(),
+    canalEmail: integer("canal_email", { mode: "boolean" }).notNull().default(false),
+    canalApp: integer("canal_app", { mode: "boolean" }).notNull().default(false),
+    filtreType: text("filtre_type", { enum: ["Tous", "Formule", "Pays", "NiveauPaiement", "Manuel"] }).notNull(),
+    filtreResume: text("filtre_resume"),
+    nbDestinataires: integer("nb_destinataires").notNull().default(0),
+    nbExclus: integer("nb_exclus").notNull().default(0),
+    creePar: integer("cree_par").references(() => utilisateurs.id),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_annonces_cree_le").on(t.creeLe)]
+);
+
+/** Journal par destinataire et par canal (section 5.3) : un envoi e-mail réussi/échoué, ou une entrée dans l'app. */
+export const annoncesDestinataires = sqliteTable(
+  "annonces_destinataires",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    annonceId: integer("annonce_id")
+      .notNull()
+      .references(() => annonces.id),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero),
+    canal: text("canal", { enum: ["Email", "DansApp"] }).notNull(),
+    statut: text("statut", { enum: ["Envoye", "Echec"] }).notNull().default("Envoye"),
+    lu: integer("lu", { mode: "boolean" }).notNull().default(false),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [
+    index("idx_annonces_destinataires_annonce").on(t.annonceId),
+    index("idx_annonces_destinataires_compte_canal").on(t.compteNumero, t.canal),
+  ]
+);

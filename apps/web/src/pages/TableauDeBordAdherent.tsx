@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "../components/ui/Badge";
+import { NotificationBellAdherent } from "../components/NotificationBellAdherent";
 import { api, ApiError } from "../lib/api";
 
 interface DemandePersonne {
@@ -159,6 +160,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
         </div>
         <div className="flex items-center gap-4">
           <span className="text-sm text-[var(--color-text-muted)]">Bonjour, {compte.prenomsPayeur}</span>
+          <NotificationBellAdherent />
           <button onClick={deconnexion} className="text-sm font-semibold bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
             ↩ Se déconnecter
           </button>

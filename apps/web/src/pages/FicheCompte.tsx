@@ -360,6 +360,8 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
             <dd className="font-semibold m-0">{donnees.email ?? "—"}</dd>
             <dt className="text-[var(--color-text-muted)]">Canal préféré</dt>
             <dd className="font-semibold m-0">{donnees.canalPrefere ?? "—"}</dd>
+            <dt className="text-[var(--color-text-muted)]">Consentement annonces</dt>
+            <dd className="font-semibold m-0">{donnees.consentementAnnonces ? "Oui" : "Non"}</dd>
             <dt className="text-[var(--color-text-muted)]">Remarque</dt>
             <dd className="font-semibold m-0">{donnees.remarque ?? "—"}</dd>
           </dl>
@@ -371,6 +373,15 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
               onChange={(e) => setBrouillon((b) => ({ ...b, telephone: e.target.value }))}
             />
             <Input label="E-mail" value={brouillon.email ?? ""} onChange={(e) => setBrouillon((b) => ({ ...b, email: e.target.value }))} />
+            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={brouillon.consentementAnnonces ?? false}
+                onChange={(e) => setBrouillon((b) => ({ ...b, consentementAnnonces: e.target.checked }))}
+                className="w-4 h-4"
+              />
+              Accepte de recevoir les annonces par e-mail
+            </label>
             <Input
               label="Remarque"
               value={brouillon.remarque ?? ""}

@@ -2,6 +2,8 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
+  annoncesDestinataires,
+  annonces as annoncesTable,
   assemblees,
   comptes as comptesTable,
   createDb,
@@ -318,6 +320,56 @@ membre.get("/recus/:id/pdf", async (c) => {
   return new Response(objet.body as unknown as BodyInit, {
     headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${recu.numero}.pdf"` },
   });
+});
+
+// Messages groupés (section 5.3) : boîte « dans l'app » de l'adhérent — entrées
+// du canal DansApp qui lui sont adressées, les plus récentes d'abord.
+membre.get("/annonces", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const db = createDb(c.env.DB);
+  const lignes = await db
+    .select({
+      id: annoncesDestinataires.id,
+      titre: annoncesTable.titre,
+      message: annoncesTable.message,
+      lu: annoncesDestinataires.lu,
+      creeLe: annoncesDestinataires.creeLe,
+    })
+    .from(annoncesDestinataires)
+    .innerJoin(annoncesTable, eq(annoncesDestinataires.annonceId, annoncesTable.id))
+    .where(and(eq(annoncesDestinataires.compteNumero, session.compteNumero), eq(annoncesDestinataires.canal, "DansApp")))
+    .orderBy(desc(annoncesDestinataires.creeLe));
+
+  return c.json({ resultats: lignes, nonLues: lignes.filter((l) => !l.lu).length });
+});
+
+membre.post("/annonces/:id/lu", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const id = Number(c.req.param("id"));
+  const db = createDb(c.env.DB);
+  const ligne = (await db.select().from(annoncesDestinataires).where(eq(annoncesDestinataires.id, id)).limit(1))[0];
+  // Un adhérent ne peut jamais marquer comme lue l'annonce d'un autre compte, même en devinant l'id.
+  if (!ligne || ligne.compteNumero !== session.compteNumero) return c.json({ erreur: "Introuvable." }, 404);
+
+  await db.update(annoncesDestinataires).set({ lu: true }).where(eq(annoncesDestinataires.id, id));
+  return c.json({ ok: true });
+});
+
+membre.post("/annonces/tout-lu", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const db = createDb(c.env.DB);
+  await db
+    .update(annoncesDestinataires)
+    .set({ lu: true })
+    .where(and(eq(annoncesDestinataires.compteNumero, session.compteNumero), eq(annoncesDestinataires.canal, "DansApp")));
+
+  return c.json({ ok: true });
 });
 
 export default membre;

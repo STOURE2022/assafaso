@@ -34,6 +34,8 @@ import { Cagnottes } from "./pages/Cagnottes";
 import { DetailCagnotte } from "./pages/DetailCagnotte";
 import { DemandesPersonnes } from "./pages/DemandesPersonnes";
 import { Utilisateurs } from "./pages/Utilisateurs";
+import { MessagesGroupes } from "./pages/MessagesGroupes";
+import { DetailAnnonce } from "./pages/DetailAnnonce";
 
 export function App() {
   const { utilisateur, chargement, rafraichir, deconnexion } = useSession();
@@ -215,6 +217,20 @@ export function App() {
                 <Navigate to="/" replace />
               )
             }
+          />
+          <Route
+            path="messages-groupes"
+            element={
+              ["Administrateur", "Tresorier", "Secretaire"].includes(utilisateur.role) ? (
+                <MessagesGroupes utilisateur={utilisateur} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="messages-groupes/:id"
+            element={["Administrateur", "Tresorier", "Secretaire"].includes(utilisateur.role) ? <DetailAnnonce /> : <Navigate to="/" replace />}
           />
           <Route
             path="demandes-personnes"

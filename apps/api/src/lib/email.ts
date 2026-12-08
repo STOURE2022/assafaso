@@ -6,6 +6,7 @@
 export interface EmailSender {
   envoyerCodeConnexion(email: string, code: string): Promise<void>;
   envoyerLienConnexionMembre(email: string, lien: string): Promise<void>;
+  envoyerAnnonce(email: string, titre: string, message: string): Promise<void>;
 }
 
 export class ConsoleEmailSender implements EmailSender {
@@ -15,5 +16,9 @@ export class ConsoleEmailSender implements EmailSender {
 
   async envoyerLienConnexionMembre(email: string, lien: string): Promise<void> {
     console.log(`[simulation e-mail] Lien de connexion (espace adhérent) pour ${email} : ${lien} (valable 15 minutes)`);
+  }
+
+  async envoyerAnnonce(email: string, titre: string, message: string): Promise<void> {
+    console.log(`[simulation e-mail] Annonce pour ${email} — ${titre} : ${message}`);
   }
 }
