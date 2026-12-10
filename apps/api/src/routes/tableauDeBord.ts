@@ -3,10 +3,11 @@ import {
   comptes as comptesTable,
   createDb,
   paiements as paiementsTable,
+  parametresAssociation,
   personnes as personnesTable,
   remisesBanque,
 } from "@asofaso/db";
-import { eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { Compte, Paiement } from "@asofaso/core";
 import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
@@ -102,8 +103,27 @@ tableauDeBordRouter.get("/", async (c) => {
 
   const remises = await db.select().from(remisesBanque).where(isNotNull(remisesBanque.ecartMotif));
 
+  // Déclarations de paiement par le membre (section 5.6 bis) non traitées
+  // depuis plus de N jours (paramètre `delaiAlerteDeclarationJours`).
+  const ligneParametres = (await db.select().from(parametresAssociation).where(eq(parametresAssociation.id, 1)).limit(1))[0];
+  const delaiAlerteDeclaration = ligneParametres?.delaiAlerteDeclarationJours ?? 3;
+  const declarationsEnAttente = await db
+    .select()
+    .from(paiementsTable)
+    .where(and(eq(paiementsTable.origine, "declare_membre"), eq(paiementsTable.statut, "en_attente_validation")));
+  const declarationsAgees = declarationsEnAttente.filter((p) => {
+    const jours = (maintenant.getTime() - new Date(p.creeLe).getTime()) / (1000 * 60 * 60 * 24);
+    return jours > delaiAlerteDeclaration;
+  });
+
   const todo = [
     { icone: "📞", label: "Comptes à relancer (retard ≥ 1 mois)", compte: indicateurs.enRetard, cle: "retard" },
+    {
+      icone: "📩",
+      label: `Déclarations de paiement non traitées depuis plus de ${delaiAlerteDeclaration} jour(s)`,
+      compte: declarationsAgees.length,
+      cle: "declarations",
+    },
     { icone: "💰", label: "Espèces non déposées depuis plus de 15 jours", compte: espacesAgees.length, cle: "especes" },
     { icone: "⚠", label: "Remises avec écart à vérifier", compte: remises.length, cle: "ecart" },
   ].filter((t) => t.compte > 0);

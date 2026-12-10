@@ -1,11 +1,20 @@
 import { Hono } from "hono";
-import { comptes as comptesTable, createDb, paiements as paiementsTable, personnes as personnesTable } from "@asofaso/db";
-import { desc, eq } from "drizzle-orm";
+import {
+  comptes as comptesTable,
+  createDb,
+  demandesCoordonnees,
+  paiements as paiementsTable,
+  parametresAssociation as parametresTable,
+  personnes as personnesTable,
+} from "@asofaso/db";
+import { and, desc, eq } from "drizzle-orm";
 import type { Compte, Paiement } from "@asofaso/core";
+import { fraisAdhesionSelonAge } from "@asofaso/core";
 import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
 import { consignerAudit } from "../lib/audit";
+import { notifierMembre, notifierRole } from "../lib/notifications";
 import { genererMotDePasseTemporaire, hacherMotDePasse } from "../lib/crypto";
 import type { Env, Variables } from "../types";
 
@@ -128,6 +137,18 @@ comptesRouter.get("/:numero", async (c) => {
   const paiements = lignesPaiements.map(versPaiement);
   const detail = calculerDetailCompte(compte, paiements, params, DATE_REFERENCE(), jourLimite);
 
+  // Demande de modification des coordonnées (section 5.6) en attente de
+  // décision, s'il y en a une : jamais visible du Comptable (pas d'accès aux
+  // contacts), masquée comme le reste ci-dessous.
+  const demandeCoordonneesEnAttente = peutVoirContacts
+    ? ((await db
+        .select()
+        .from(demandesCoordonnees)
+        .where(and(eq(demandesCoordonnees.compteNumero, numero), eq(demandesCoordonnees.statut, "EnAttente")))
+        .orderBy(desc(demandesCoordonnees.creeLe))
+        .limit(1))[0] ?? null)
+    : null;
+
   const maintenant = new Date();
   const age = (dateNaissance: string | null) => {
     if (!dateNaissance) return null;
@@ -154,6 +175,14 @@ comptesRouter.get("/:numero", async (c) => {
         consentementService: ligne.consentementService,
         consentementAnnonces: ligne.consentementAnnonces,
         remarque: ligne.remarque,
+        demandeCoordonneesEnAttente: demandeCoordonneesEnAttente
+          ? {
+              id: demandeCoordonneesEnAttente.id,
+              telephone: demandeCoordonneesEnAttente.telephone,
+              email: demandeCoordonneesEnAttente.email,
+              creeLe: demandeCoordonneesEnAttente.creeLe,
+            }
+          : null,
         detail,
         personnes: lignesPersonnes.map((p) => ({
           id: p.id,
@@ -182,6 +211,75 @@ comptesRouter.get("/:numero", async (c) => {
       peutVoirContacts
     )
   );
+});
+
+// Validation/refus d'une demande de modification de coordonnées (section
+// 5.6) : jamais une mise à jour directe par le membre.
+comptesRouter.post("/:numero/coordonnees/valider", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const numero = Number(c.req.param("numero"));
+  const body = await c.req.json<{ id?: number }>().catch(() => ({}) as { id?: number });
+
+  const db = createDb(c.env.DB);
+  const demande = (await db.select().from(demandesCoordonnees).where(eq(demandesCoordonnees.id, Number(body.id))).limit(1))[0];
+  if (!demande || demande.compteNumero !== numero) return c.json({ erreur: "Demande introuvable." }, 404);
+  if (demande.statut !== "EnAttente") return c.json({ erreur: "Cette demande a déjà été traitée." }, 409);
+
+  const maj: Record<string, unknown> = {};
+  if (demande.telephone) maj.telephone = demande.telephone;
+  if (demande.email) maj.email = demande.email;
+  await db.update(comptesTable).set(maj).where(eq(comptesTable.numero, numero));
+
+  const maintenant = new Date().toISOString();
+  await db
+    .update(demandesCoordonnees)
+    .set({ statut: "Validee", traiteLe: maintenant, traiteParUtilisateurId: utilisateur.id })
+    .where(eq(demandesCoordonnees.id, demande.id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "coordonnees.valider",
+    cible: `compte:${numero}`,
+    details: { demandeId: demande.id, telephone: demande.telephone, email: demande.email },
+  });
+
+  await notifierMembre(db, numero, "Coordonnées mises à jour", "Votre demande de modification de coordonnées a été validée.");
+
+  return c.json({ ok: true });
+});
+
+comptesRouter.post("/:numero/coordonnees/refuser", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const numero = Number(c.req.param("numero"));
+  const body = await c.req.json<{ id?: number; motif?: string }>().catch(() => ({}) as { id?: number; motif?: string });
+  if (!body.motif || body.motif.trim().length === 0) return c.json({ erreur: "Le motif du refus est obligatoire." }, 400);
+
+  const db = createDb(c.env.DB);
+  const demande = (await db.select().from(demandesCoordonnees).where(eq(demandesCoordonnees.id, Number(body.id))).limit(1))[0];
+  if (!demande || demande.compteNumero !== numero) return c.json({ erreur: "Demande introuvable." }, 404);
+  if (demande.statut !== "EnAttente") return c.json({ erreur: "Cette demande a déjà été traitée." }, 409);
+
+  const maintenant = new Date().toISOString();
+  await db
+    .update(demandesCoordonnees)
+    .set({ statut: "Refusee", motifRefus: body.motif, traiteLe: maintenant, traiteParUtilisateurId: utilisateur.id })
+    .where(eq(demandesCoordonnees.id, demande.id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "coordonnees.refuser",
+    cible: `compte:${numero}`,
+    details: { demandeId: demande.id, motif: body.motif },
+  });
+
+  await notifierMembre(
+    db,
+    numero,
+    "Demande de coordonnées refusée",
+    `Votre demande de modification de coordonnées a été refusée : ${body.motif}. Vous pouvez la corriger et la renvoyer.`
+  );
+
+  return c.json({ ok: true });
 });
 
 const CHAMPS_MODIFIABLES = [
@@ -214,15 +312,29 @@ comptesRouter.post("/", exigerRole("Administrateur", "Tresorier"), async (c) => 
   const existant = (await db.select().from(comptesTable).where(eq(comptesTable.numero, numero)).limit(1))[0];
   if (existant) return c.json({ erreur: `Le N° ${numero} existe déjà.` }, 409);
 
+  const formule = body.formule as "Famille" | "Individuel";
+  let fraisAdhesionDus = typeof body.fraisAdhesionDus === "number" ? body.fraisAdhesionDus : null;
+  if (fraisAdhesionDus === null) {
+    const parametres = (await db.select().from(parametresTable).where(eq(parametresTable.id, 1)).limit(1))[0];
+    fraisAdhesionDus = parametres
+      ? fraisAdhesionSelonAge(formule, (body.dateNaissanceTitulaire as string) ?? null, new Date(String(body.debutCotisation)), {
+          fraisAdhesionStandard: parametres.fraisAdhesionStandard,
+          fraisAdhesionSenior: parametres.fraisAdhesionSenior,
+          ageSeniorMin: parametres.ageSeniorMin,
+          ageSeniorMax: parametres.ageSeniorMax,
+        })
+      : 12000;
+  }
+
   const maintenant = new Date().toISOString();
   await db.insert(comptesTable).values({
     numero,
     nomPayeur: String(body.nomPayeur),
     prenomsPayeur: String(body.prenomsPayeur),
-    formule: body.formule as "Famille" | "Individuel",
+    formule,
     statut: "Actif",
     debutCotisation: String(body.debutCotisation),
-    fraisAdhesionDus: typeof body.fraisAdhesionDus === "number" ? body.fraisAdhesionDus : 12000,
+    fraisAdhesionDus,
     telephone: (body.telephone as string) ?? null,
     email: (body.email as string) ?? null,
     canalPrefere: (body.canalPrefere as "WhatsApp" | "E-mail" | "SMS" | "Telephone") ?? null,
@@ -256,6 +368,41 @@ comptesRouter.put("/:numero", exigerRole("Administrateur", "Tresorier"), async (
   await consignerAudit(c.env.DB, { utilisateurId: utilisateur.id, action: "compte.modifier", cible: `compte:${numero}`, details: maj });
 
   return c.json({ ok: true });
+});
+
+// Renumérotation d'un compte (N° adhérent = clé primaire) : toutes les tables
+// qui référencent `comptes.numero` le font avec `onUpdate: "cascade"` — un
+// simple UPDATE suffit, SQLite/D1 répercute automatiquement le changement
+// partout (paiements, personnes, sessions adhérent en cours, etc.), sans
+// qu'on ait besoin de les mettre à jour une par une.
+comptesRouter.post("/:numero/renumeroter", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const numero = Number(c.req.param("numero"));
+  const body = await c.req.json<{ nouveauNumero?: number }>().catch(() => ({}) as { nouveauNumero?: number });
+  const nouveauNumero = Number(body.nouveauNumero);
+
+  if (!Number.isInteger(nouveauNumero) || nouveauNumero < 100000 || nouveauNumero > 999999) {
+    return c.json({ erreur: "Le nouveau N° doit comporter 6 chiffres." }, 400);
+  }
+  if (nouveauNumero === numero) return c.json({ erreur: "Le nouveau N° est identique à l'actuel." }, 400);
+
+  const db = createDb(c.env.DB);
+  const existant = (await db.select().from(comptesTable).where(eq(comptesTable.numero, numero)).limit(1))[0];
+  if (!existant) return c.json({ erreur: "Compte introuvable." }, 404);
+
+  const dejaPris = (await db.select({ numero: comptesTable.numero }).from(comptesTable).where(eq(comptesTable.numero, nouveauNumero)).limit(1))[0];
+  if (dejaPris) return c.json({ erreur: `Le N° ${nouveauNumero} est déjà utilisé par un autre compte.` }, 409);
+
+  await db.update(comptesTable).set({ numero: nouveauNumero }).where(eq(comptesTable.numero, numero));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "compte.renumeroter",
+    cible: `compte:${nouveauNumero}`,
+    details: { ancienNumero: numero, nouveauNumero },
+  });
+
+  return c.json({ ok: true, numero: nouveauNumero });
 });
 
 comptesRouter.post("/:numero/cloturer", exigerRole("Administrateur", "Tresorier"), async (c) => {

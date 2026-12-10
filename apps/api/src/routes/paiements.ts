@@ -6,7 +6,7 @@ import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { consignerAudit } from "../lib/audit";
 import { assurerRecuPourPaiement } from "../lib/recus";
-import { notifierRole } from "../lib/notifications";
+import { notifierMembre, notifierRole, recalculerNiveauRelance } from "../lib/notifications";
 import type { Env, Variables } from "../types";
 
 const paiementsRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -44,7 +44,11 @@ paiementsRouter.get("/", async (c) => {
       montant: paiementsTable.montant,
       mode: paiementsTable.mode,
       statut: paiementsTable.statut,
+      origine: paiementsTable.origine,
+      note: paiementsTable.note,
       motifAnnulation: paiementsTable.motifAnnulation,
+      typeAnnulation: paiementsTable.typeAnnulation,
+      dateRemboursement: paiementsTable.dateRemboursement,
       remiseId: paiementsTable.remiseId,
       creeLe: paiementsTable.creeLe,
     })
@@ -170,30 +174,124 @@ paiementsRouter.post("/", exigerRole("Administrateur", "Tresorier"), async (c) =
   return c.json({ ok: true, nbLignes: lignes.length }, 201);
 });
 
+const TYPES_ANNULATION = ["ErreurSaisie", "Rembourse"] as const;
+
 paiementsRouter.post("/:id/annuler", exigerRole("Administrateur", "Tresorier"), async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const id = Number(c.req.param("id"));
-  const body = await c.req.json<{ motif?: string }>().catch(() => ({}) as { motif?: string });
+  const body = await c.req
+    .json<{ motif?: string; typeAnnulation?: string; dateRemboursement?: string }>()
+    .catch(() => ({}) as { motif?: string; typeAnnulation?: string; dateRemboursement?: string });
 
   if (!body.motif || body.motif.trim().length === 0) return c.json({ erreur: "Le motif d'annulation est obligatoire." }, 400);
+  if (!body.typeAnnulation || !TYPES_ANNULATION.includes(body.typeAnnulation as (typeof TYPES_ANNULATION)[number])) {
+    return c.json({ erreur: "Précisez si l'argent n'a jamais été reçu ou s'il a été remboursé à l'adhérent." }, 400);
+  }
+  const typeAnnulation = body.typeAnnulation as (typeof TYPES_ANNULATION)[number];
+  const dateRemboursement = typeAnnulation === "Rembourse" ? (body.dateRemboursement?.trim() || new Date().toISOString().slice(0, 10)) : null;
 
   const db = createDb(c.env.DB);
   const paiement = (await db.select().from(paiementsTable).where(eq(paiementsTable.id, id)).limit(1))[0];
   if (!paiement) return c.json({ erreur: "Paiement introuvable." }, 404);
   if (paiement.statut === "annule") return c.json({ erreur: "Ce paiement est déjà annulé." }, 409);
 
-  await db.update(paiementsTable).set({ statut: "annule", motifAnnulation: body.motif }).where(eq(paiementsTable.id, id));
+  await db
+    .update(paiementsTable)
+    .set({ statut: "annule", motifAnnulation: body.motif, typeAnnulation, dateRemboursement })
+    .where(eq(paiementsTable.id, id));
 
   // Le reçu d'origine n'est jamais supprimé ni modifié : un avoir distinct est
   // émis à la place, s'il existait déjà un reçu pour ce paiement (section 5.4/6).
   await assurerRecuPourPaiement(c.env, db, id, utilisateur.id);
 
+  // Le solde (Dû/Payé/Reste) se recalcule tout seul puisqu'il ne compte que les
+  // paiements "valide" — mais `dernierNiveauNotifie` (compteur de relances de la
+  // nav, détection de changement de niveau) reste figé jusqu'au résumé quotidien
+  // si on ne le resynchronise pas ici, immédiatement après l'annulation.
+  await recalculerNiveauRelance(db, c.env.DB, paiement.compteNumero);
+
   await consignerAudit(c.env.DB, {
     utilisateurId: utilisateur.id,
     action: "paiement.annuler",
     cible: `paiement:${id}`,
+    details: { motif: body.motif, typeAnnulation, dateRemboursement, compteNumero: paiement.compteNumero, montant: paiement.montant },
+  });
+
+  const precisionAnnulation = typeAnnulation === "Rembourse" ? " Ce montant vous a été remboursé." : "";
+  await notifierMembre(
+    db,
+    paiement.compteNumero,
+    "Paiement annulé",
+    `Votre paiement de ${euros(paiement.montant)}${paiement.moisConcerne ? ` pour ${paiement.moisConcerne.slice(0, 7)}` : ""} a été annulé : ${body.motif}.${precisionAnnulation}`
+  );
+
+  return c.json({ ok: true });
+});
+
+// Validation/refus d'une déclaration de paiement par le membre (section 5.6
+// bis) : jamais le déclarant lui-même (un adhérent n'a pas de session
+// "utilisateur" — exigerRole plus haut l'exclut déjà de toute façon).
+paiementsRouter.post("/:id/valider", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+
+  const db = createDb(c.env.DB);
+  const paiement = (await db.select().from(paiementsTable).where(eq(paiementsTable.id, id)).limit(1))[0];
+  if (!paiement) return c.json({ erreur: "Paiement introuvable." }, 404);
+  if (paiement.origine !== "declare_membre" || paiement.statut !== "en_attente_validation") {
+    return c.json({ erreur: "Ce paiement n'est pas (ou plus) une déclaration en attente." }, 409);
+  }
+
+  await db.update(paiementsTable).set({ statut: "valide", validePar: utilisateur.id }).where(eq(paiementsTable.id, id));
+  await assurerRecuPourPaiement(c.env, db, id, utilisateur.id);
+  await recalculerNiveauRelance(db, c.env.DB, paiement.compteNumero);
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "paiement.valider_declaration",
+    cible: `paiement:${id}`,
+    details: { compteNumero: paiement.compteNumero, montant: paiement.montant, moisConcerne: paiement.moisConcerne },
+  });
+
+  await notifierMembre(
+    db,
+    paiement.compteNumero,
+    "Paiement validé",
+    `Votre déclaration de ${euros(paiement.montant)} pour ${paiement.moisConcerne?.slice(0, 7) ?? "—"} a été validée. Le reçu est disponible dans votre historique.`
+  );
+
+  return c.json({ ok: true });
+});
+
+paiementsRouter.post("/:id/refuser", exigerRole("Administrateur", "Tresorier"), async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+  const body = await c.req.json<{ motif?: string }>().catch(() => ({}) as { motif?: string });
+
+  if (!body.motif || body.motif.trim().length === 0) return c.json({ erreur: "Le motif du refus est obligatoire." }, 400);
+
+  const db = createDb(c.env.DB);
+  const paiement = (await db.select().from(paiementsTable).where(eq(paiementsTable.id, id)).limit(1))[0];
+  if (!paiement) return c.json({ erreur: "Paiement introuvable." }, 404);
+  if (paiement.origine !== "declare_membre" || paiement.statut !== "en_attente_validation") {
+    return c.json({ erreur: "Ce paiement n'est pas (ou plus) une déclaration en attente." }, 409);
+  }
+
+  await db.update(paiementsTable).set({ statut: "refuse", motifAnnulation: body.motif, validePar: utilisateur.id }).where(eq(paiementsTable.id, id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "paiement.refuser_declaration",
+    cible: `paiement:${id}`,
     details: { motif: body.motif, compteNumero: paiement.compteNumero, montant: paiement.montant },
   });
+
+  await notifierMembre(
+    db,
+    paiement.compteNumero,
+    "Déclaration de paiement refusée",
+    `Votre déclaration de ${euros(paiement.montant)} pour ${paiement.moisConcerne?.slice(0, 7) ?? "—"} a été refusée : ${body.motif}. Vous pouvez la corriger et la renvoyer.`
+  );
 
   return c.json({ ok: true });
 });

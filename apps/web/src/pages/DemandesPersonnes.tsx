@@ -10,6 +10,7 @@ interface LigneDemande {
   sexe: string | null;
   dateNaissance: string | null;
   pays: string | null;
+  lienParente: string | null;
   documentNomOriginal: string | null;
   statut: "EnAttente" | "Validee" | "Refusee";
   motifRefus: string | null;
@@ -32,11 +33,23 @@ function libelleStatut(statut: string): string {
   return "En attente";
 }
 
+const LIBELLES_LIEN_PARENTE: Record<string, string> = { Conjoint: "Conjoint(e)", Enfant: "Enfant", Parent: "Parent", Autre: "Autre" };
+
 function details(d: LigneDemande): string {
   const segments: string[] = [];
   if (d.dateNaissance) segments.push(`Né(e) le ${new Date(d.dateNaissance).toLocaleDateString("fr-FR")}`);
   if (d.pays) segments.push(d.pays);
+  if (d.lienParente) segments.push(LIBELLES_LIEN_PARENTE[d.lienParente] ?? d.lienParente);
   return segments.join(" · ") || "—";
+}
+
+const EXTENSIONS_IMAGE = ["jpg", "jpeg", "png", "gif", "webp"];
+
+function typeApercu(nomFichier: string): "image" | "pdf" | "autre" {
+  const extension = nomFichier.split(".").pop()?.toLowerCase() ?? "";
+  if (extension === "pdf") return "pdf";
+  if (EXTENSIONS_IMAGE.includes(extension)) return "image";
+  return "autre";
 }
 
 export function DemandesPersonnes() {
@@ -49,6 +62,7 @@ export function DemandesPersonnes() {
   const [lienParente, setLienParente] = useState("");
   const [motif, setMotif] = useState("");
   const [enCours, setEnCours] = useState(false);
+  const [documentApercu, setDocumentApercu] = useState<{ id: number; nom: string } | null>(null);
 
   async function charger() {
     try {
@@ -63,11 +77,11 @@ export function DemandesPersonnes() {
     charger();
   }, []);
 
-  function ouvrirValidation(id: number) {
-    setActionOuverteId(id);
+  function ouvrirValidation(d: LigneDemande) {
+    setActionOuverteId(d.id);
     setTypeAction("validation");
     setDateEntree("");
-    setLienParente("");
+    setLienParente(d.lienParente ?? "");
   }
 
   function ouvrirRefus(id: number) {
@@ -183,12 +197,12 @@ export function DemandesPersonnes() {
                       <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-[var(--color-text-muted)]">{details(d)}</td>
                       <td className="py-2.5 px-3 border-b border-[var(--color-border)]">
                         {d.documentNomOriginal ? (
-                          <a
-                            href={`/api/demandes-personnes/${d.id}/document`}
-                            className="text-[var(--color-primary)] font-bold no-underline text-[13px]"
+                          <button
+                            onClick={() => setDocumentApercu({ id: d.id, nom: d.documentNomOriginal! })}
+                            className="bg-transparent border-none text-[var(--color-primary)] font-bold text-[13px] cursor-pointer p-0"
                           >
                             📄 Voir le document
-                          </a>
+                          </button>
                         ) : (
                           <span className="text-[var(--color-text-muted)] italic text-[13px]">Non fourni</span>
                         )}
@@ -214,8 +228,8 @@ export function DemandesPersonnes() {
                               className="px-2 py-1.5 rounded-lg border border-[var(--color-border)] text-xs"
                             >
                               <option value="">Lien de parenté…</option>
+                              <option value="Conjoint">Conjoint(e)</option>
                               <option value="Enfant">Enfant</option>
-                              <option value="Conjoint">Conjoint</option>
                               <option value="Parent">Parent</option>
                               <option value="Autre">Autre</option>
                             </select>
@@ -260,7 +274,7 @@ export function DemandesPersonnes() {
                         {enAttente && !validationEnCours && !refusEnCours && (
                           <div className="flex gap-2 justify-end">
                             <button
-                              onClick={() => ouvrirValidation(d.id)}
+                              onClick={() => ouvrirValidation(d)}
                               className="bg-[var(--color-success)] text-white border-none rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer"
                             >
                               Valider
@@ -285,6 +299,64 @@ export function DemandesPersonnes() {
           </div>
         )}
       </div>
+
+      {documentApercu && (
+        <div
+          className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+          onClick={() => setDocumentApercu(null)}
+        >
+          <div
+            className="bg-[var(--color-surface)] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center gap-3 px-5 py-3.5 border-b border-[var(--color-border)]">
+              <h2 className="text-sm font-extrabold m-0 truncate">{documentApercu.nom}</h2>
+              <div className="flex gap-2 items-center flex-none">
+                <a
+                  href={`/api/demandes-personnes/${documentApercu.id}/document?telecharger=1`}
+                  className="bg-[var(--color-primary)] text-white no-underline rounded-lg px-3 py-1.5 text-xs font-bold"
+                >
+                  ⬇ Télécharger
+                </a>
+                <button
+                  onClick={() => setDocumentApercu(null)}
+                  className="bg-transparent border-none text-[var(--color-text-muted)] text-xl leading-none cursor-pointer px-1"
+                  aria-label="Fermer"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto bg-[var(--color-surface-2)] min-h-[300px]">
+              {typeApercu(documentApercu.nom) === "image" && (
+                <img
+                  src={`/api/demandes-personnes/${documentApercu.id}/document`}
+                  alt={documentApercu.nom}
+                  className="max-w-full h-auto mx-auto block"
+                />
+              )}
+              {typeApercu(documentApercu.nom) === "pdf" && (
+                <iframe
+                  src={`/api/demandes-personnes/${documentApercu.id}/document`}
+                  title={documentApercu.nom}
+                  className="w-full h-[75vh] border-none"
+                />
+              )}
+              {typeApercu(documentApercu.nom) === "autre" && (
+                <div className="flex flex-col items-center justify-center gap-3 p-10 text-center text-sm text-[var(--color-text-muted)]">
+                  <span>Aperçu non disponible pour ce type de fichier.</span>
+                  <a
+                    href={`/api/demandes-personnes/${documentApercu.id}/document?telecharger=1`}
+                    className="text-[var(--color-primary)] font-bold no-underline"
+                  >
+                    ⬇ Télécharger {documentApercu.nom}
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

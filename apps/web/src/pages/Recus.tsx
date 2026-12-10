@@ -17,6 +17,8 @@ interface LigneRecu {
   montant: number;
   mode: string | null;
   paiementAnnule: boolean;
+  typeAnnulation: "ErreurSaisie" | "Rembourse" | null;
+  dateRemboursement: string | null;
   avoirLie: string | null;
   recuOrigineNumero: string | null;
 }
@@ -149,7 +151,14 @@ export function Recus({ utilisateur }: { utilisateur: Utilisateur }) {
                     {r.type === "Avoir" ? (
                       <Badge statut="attention">Avoir{r.recuOrigineNumero ? ` · lié à ${r.recuOrigineNumero}` : ""}</Badge>
                     ) : r.paiementAnnule ? (
-                      <Badge statut="neutre">Annulé{r.avoirLie ? ` · voir ${r.avoirLie}` : ""}</Badge>
+                      <>
+                        <Badge statut="neutre">Annulé{r.avoirLie ? ` · voir ${r.avoirLie}` : ""}</Badge>
+                        {r.typeAnnulation === "Rembourse" && (
+                          <div className="text-[11px] font-bold text-[var(--color-warning)] mt-0.5">
+                            Remboursé{r.dateRemboursement ? ` le ${new Date(r.dateRemboursement).toLocaleDateString("fr-FR")}` : ""}
+                          </div>
+                        )}
+                      </>
                     ) : (
                       <Badge statut="succes">Émis</Badge>
                     )}

@@ -4,6 +4,7 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { api, ApiError } from "../lib/api";
+import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
 
 interface Personne {
@@ -62,6 +63,7 @@ interface FicheCompteData {
   consentementService: boolean;
   consentementAnnonces: boolean;
   remarque: string | null;
+  demandeCoordonneesEnAttente: { id: number; telephone: string | null; email: string | null; creeLe: string } | null;
   detail: Detail;
   personnes: Personne[];
   paiements: PaiementLigne[];
@@ -79,17 +81,30 @@ function dateComplete(date: string | null): string {
 }
 
 /**
- * Pour l'Adhésion (et "Autre"), moisConcerne ne porte qu'une année réelle :
- * le mois/jour est un placeholder (01/01) posé par l'import, pas une vraie date.
- * Afficher la date complète donnerait l'impression trompeuse d'un jour d'adhésion précis.
+ * Pour l'Adhésion (et "Autre"), moisConcerne porte parfois une vraie date
+ * précise (ex. versements échelonnés saisis à leur date réelle), parfois
+ * seulement une année connue par l'import en l'absence de jour précis — dans
+ * ce dernier cas, le mois/jour est un placeholder "01/01" posé par l'import,
+ * pas une vraie date, et l'afficher donnerait l'impression trompeuse d'un
+ * jour d'adhésion précis. On distingue les deux par ce placeholder exact.
  */
 function dateMoisConcerne(type: string, date: string | null): string {
   if (!date) return "—";
   if (type === "Cotisation") return dateComplete(date);
-  return date.slice(0, 4);
+  const estAnneeSeuleConnue = /-01-01$/.test(date.slice(0, 10));
+  return estAnneeSeuleConnue ? date.slice(0, 4) : dateComplete(date);
 }
 
 const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+
+const COLONNES_EXPORT_PAIEMENTS: ColonneExport[] = [
+  { cle: "periode", titre: "Mois concerné" },
+  { cle: "type", titre: "Type" },
+  { cle: "montant", titre: "Montant", type: "montant" },
+  { cle: "statut", titre: "Statut" },
+  { cle: "mode", titre: "Mode" },
+  { cle: "origine", titre: "Origine" },
+];
 
 function construireGrille(donnees: FicheCompteData, annee: number) {
   return MOIS_LIBELLES.map((libelle, i) => {
@@ -117,10 +132,50 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
   const [finClotureMois, setFinClotureMois] = useState("");
   const [signalementOuvertId, setSignalementOuvertId] = useState<number | null>(null);
   const [dateDecesSaisie, setDateDecesSaisie] = useState("");
+  const [coordonneesActionEnCours, setCoordonneesActionEnCours] = useState(false);
+  const [refusCoordonneesOuvert, setRefusCoordonneesOuvert] = useState(false);
+  const [motifRefusCoordonnees, setMotifRefusCoordonnees] = useState("");
+  const [editionIdentite, setEditionIdentite] = useState(false);
+  const [nomIdentite, setNomIdentite] = useState("");
+  const [prenomsIdentite, setPrenomsIdentite] = useState("");
+  const [identiteActionEnCours, setIdentiteActionEnCours] = useState(false);
+  const [renumerotationOuverte, setRenumerotationOuverte] = useState(false);
+  const [nouveauNumero, setNouveauNumero] = useState("");
+  const [renumerotationActionEnCours, setRenumerotationActionEnCours] = useState(false);
 
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
   // Domaine "dossiers_deces" (section 3) : Administrateur et Secrétaire uniquement.
   const peutGererDeces = utilisateur.role === "Administrateur" || utilisateur.role === "Secretaire";
+  const peutExporter = utilisateur.role !== "LectureSeule";
+  const [exportEnCours, setExportEnCours] = useState(false);
+
+  async function exporterPaiements(format: "csv" | "excel") {
+    if (!donnees) return;
+    setExportEnCours(true);
+    try {
+      const options = {
+        nomFichier: `cotisations_compte_${donnees.numero}.${format === "csv" ? "csv" : "xlsx"}`,
+        titre: `Historique des paiements — compte ${donnees.numero} (${donnees.nomPayeur} ${donnees.prenomsPayeur})`,
+        colonnes: COLONNES_EXPORT_PAIEMENTS,
+        lignes: donnees.paiements.map((p) => ({
+          periode: dateMoisConcerne(p.type, p.moisConcerne),
+          type: p.type,
+          montant: p.montant,
+          statut: p.statut,
+          mode: p.mode,
+          origine: p.origine,
+        })),
+        typeAudit: "paiements_compte",
+        filtres: { compteNumero: donnees.numero },
+      };
+      if (format === "csv") await exporterCSV(options);
+      else await exporterExcel(options);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de l'export.");
+    } finally {
+      setExportEnCours(false);
+    }
+  }
 
   useEffect(() => {
     api<FicheCompteData>(`/comptes/${numero}`)
@@ -156,6 +211,37 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
     setEditionCoordonnees(false);
   }
 
+  async function enregistrerIdentite() {
+    if (!nomIdentite.trim() || !prenomsIdentite.trim()) return;
+    setIdentiteActionEnCours(true);
+    try {
+      const maj = { nomPayeur: nomIdentite.trim(), prenomsPayeur: prenomsIdentite.trim() };
+      await api(`/comptes/${numero}`, { method: "PUT", body: JSON.stringify(maj) });
+      setDonnees({ ...donnees, ...maj } as FicheCompteData);
+      setEditionIdentite(false);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de la modification.");
+    } finally {
+      setIdentiteActionEnCours(false);
+    }
+  }
+
+  async function confirmerRenumerotation() {
+    const valeur = Number(nouveauNumero);
+    if (!Number.isInteger(valeur) || valeur < 100000 || valeur > 999999) return;
+    setRenumerotationActionEnCours(true);
+    try {
+      await api(`/comptes/${numero}/renumeroter`, { method: "POST", body: JSON.stringify({ nouveauNumero: valeur }) });
+      setRenumerotationOuverte(false);
+      setNouveauNumero("");
+      navigate(`/comptes/${valeur}`, { replace: true });
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de la renumérotation.");
+    } finally {
+      setRenumerotationActionEnCours(false);
+    }
+  }
+
   async function confirmerCloture() {
     await api(`/comptes/${numero}/cloturer`, {
       method: "POST",
@@ -187,6 +273,35 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
     setDonnees(maj);
   }
 
+  async function validerDemandeCoordonnees(id: number) {
+    setCoordonneesActionEnCours(true);
+    try {
+      await api(`/comptes/${numero}/coordonnees/valider`, { method: "POST", body: JSON.stringify({ id }) });
+      const maj = await api<FicheCompteData>(`/comptes/${numero}`);
+      setDonnees(maj);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de la validation.");
+    } finally {
+      setCoordonneesActionEnCours(false);
+    }
+  }
+
+  async function refuserDemandeCoordonnees(id: number) {
+    if (!motifRefusCoordonnees.trim()) return;
+    setCoordonneesActionEnCours(true);
+    try {
+      await api(`/comptes/${numero}/coordonnees/refuser`, { method: "POST", body: JSON.stringify({ id, motif: motifRefusCoordonnees.trim() }) });
+      const maj = await api<FicheCompteData>(`/comptes/${numero}`);
+      setDonnees(maj);
+      setRefusCoordonneesOuvert(false);
+      setMotifRefusCoordonnees("");
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors du refus.");
+    } finally {
+      setCoordonneesActionEnCours(false);
+    }
+  }
+
   const estClos = donnees.statut !== "Actif";
 
   return (
@@ -197,10 +312,95 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
 
       <div className="flex justify-between items-start gap-4 flex-wrap">
         <div>
-          <div className="font-mono text-sm text-[var(--color-text-muted)]">N° {donnees.numero}</div>
-          <h1 className="text-2xl font-extrabold m-0 mt-0.5">
-            {donnees.nomPayeur} {donnees.prenomsPayeur}
-          </h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-mono text-sm text-[var(--color-text-muted)]">N° {donnees.numero}</span>
+            {peutEcrire && !renumerotationOuverte && (
+              <button
+                onClick={() => {
+                  setNouveauNumero(String(donnees.numero));
+                  setRenumerotationOuverte(true);
+                }}
+                className="text-xs font-bold text-[var(--color-primary)] bg-transparent border-none cursor-pointer"
+              >
+                Renuméroter
+              </button>
+            )}
+          </div>
+          {renumerotationOuverte && (
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+              <input
+                value={nouveauNumero}
+                onChange={(e) => setNouveauNumero(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="Nouveau N° (6 chiffres)"
+                className="text-sm px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] font-mono w-[170px]"
+              />
+              <button
+                onClick={confirmerRenumerotation}
+                disabled={nouveauNumero.length !== 6 || renumerotationActionEnCours}
+                className="text-xs font-bold text-white bg-[var(--color-primary)] rounded-lg px-2.5 py-1.5 border-none cursor-pointer disabled:opacity-50"
+              >
+                Confirmer
+              </button>
+              <button
+                onClick={() => {
+                  setRenumerotationOuverte(false);
+                  setNouveauNumero("");
+                }}
+                className="text-xs font-bold text-[var(--color-text-muted)] bg-transparent border-none cursor-pointer"
+              >
+                Annuler
+              </button>
+            </div>
+          )}
+
+          {!editionIdentite ? (
+            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+              <h1 className="text-2xl font-extrabold m-0">
+                {donnees.nomPayeur} {donnees.prenomsPayeur}
+              </h1>
+              {peutEcrire && (
+                <button
+                  onClick={() => {
+                    setNomIdentite(donnees.nomPayeur);
+                    setPrenomsIdentite(donnees.prenomsPayeur);
+                    setEditionIdentite(true);
+                  }}
+                  className="text-xs font-bold text-[var(--color-primary)] bg-transparent border-none cursor-pointer"
+                >
+                  Modifier
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+              <input
+                value={nomIdentite}
+                onChange={(e) => setNomIdentite(e.target.value)}
+                placeholder="Nom"
+                className="text-sm px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] font-semibold w-[160px]"
+              />
+              <input
+                value={prenomsIdentite}
+                onChange={(e) => setPrenomsIdentite(e.target.value)}
+                placeholder="Prénom(s)"
+                className="text-sm px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] font-semibold w-[160px]"
+              />
+              <button
+                onClick={enregistrerIdentite}
+                disabled={!nomIdentite.trim() || !prenomsIdentite.trim() || identiteActionEnCours}
+                className="text-xs font-bold text-white bg-[var(--color-primary)] rounded-lg px-2.5 py-1.5 border-none cursor-pointer disabled:opacity-50"
+              >
+                Confirmer
+              </button>
+              <button
+                onClick={() => setEditionIdentite(false)}
+                className="text-xs font-bold text-[var(--color-text-muted)] bg-transparent border-none cursor-pointer"
+              >
+                Annuler
+              </button>
+            </div>
+          )}
+
           <div className="flex gap-2 mt-2 flex-wrap">
             <Badge statut="neutre">{donnees.formule}</Badge>
             <Badge statut={estClos ? "neutre" : donnees.detail.niveau === 0 ? "succes" : donnees.detail.niveau <= 2 ? "attention" : "danger"}>
@@ -438,6 +638,45 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
             </button>
           )}
         </div>
+        {donnees.demandeCoordonneesEnAttente && (
+          <div className="mb-3.5 p-3.5 rounded-xl bg-[var(--color-warning-bg)] flex flex-col gap-2">
+            <div className="text-sm font-bold text-[var(--color-warning)]">Demande de modification de coordonnées</div>
+            <div className="text-sm">
+              {donnees.demandeCoordonneesEnAttente.telephone && <div>Téléphone proposé : {donnees.demandeCoordonneesEnAttente.telephone}</div>}
+              {donnees.demandeCoordonneesEnAttente.email && <div>E-mail proposé : {donnees.demandeCoordonneesEnAttente.email}</div>}
+            </div>
+            {peutEcrire && !refusCoordonneesOuvert && (
+              <div className="flex gap-2">
+                <Button onClick={() => validerDemandeCoordonnees(donnees.demandeCoordonneesEnAttente!.id)} disabled={coordonneesActionEnCours}>
+                  Accepter
+                </Button>
+                <Button variante="secondaire" onClick={() => setRefusCoordonneesOuvert(true)} disabled={coordonneesActionEnCours}>
+                  Refuser
+                </Button>
+              </div>
+            )}
+            {peutEcrire && refusCoordonneesOuvert && (
+              <div className="flex gap-2 items-end flex-wrap">
+                <input
+                  value={motifRefusCoordonnees}
+                  onChange={(e) => setMotifRefusCoordonnees(e.target.value)}
+                  placeholder="Motif du refus (obligatoire)"
+                  className="flex-1 min-w-[200px] text-sm px-2.5 py-1.5 rounded-lg border border-[var(--color-border)]"
+                />
+                <Button
+                  variante="danger"
+                  onClick={() => refuserDemandeCoordonnees(donnees.demandeCoordonneesEnAttente!.id)}
+                  disabled={!motifRefusCoordonnees.trim() || coordonneesActionEnCours}
+                >
+                  Confirmer le refus
+                </Button>
+                <Button variante="secondaire" onClick={() => setRefusCoordonneesOuvert(false)}>
+                  Annuler
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         {!editionCoordonnees ? (
           <dl className="grid grid-cols-[160px_1fr] gap-y-2.5 gap-x-4 text-sm">
             <dt className="text-[var(--color-text-muted)]">Téléphone</dt>
@@ -484,7 +723,19 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
       </div>
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
-        <h2 className="text-base font-extrabold m-0 mb-3">Historique des paiements</h2>
+        <div className="flex justify-between items-center gap-3 flex-wrap mb-3">
+          <h2 className="text-base font-extrabold m-0">Historique des paiements</h2>
+          {peutExporter && donnees.paiements.length > 0 && (
+            <div className="flex gap-2">
+              <Button variante="secondaire" onClick={() => exporterPaiements("csv")} disabled={exportEnCours}>
+                ⬇ CSV
+              </Button>
+              <Button variante="secondaire" onClick={() => exporterPaiements("excel")} disabled={exportEnCours}>
+                ⬇ Excel
+              </Button>
+            </div>
+          )}
+        </div>
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">

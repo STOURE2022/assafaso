@@ -7,20 +7,28 @@ import {
   assemblees,
   comptes as comptesTable,
   createDb,
+  demandesCoordonnees,
   demandesPersonnes,
   paiements as paiementsTable,
+  parametresAssociation,
   personnes as personnesTable,
   recus as recusTable,
   sessionsMembre,
 } from "@asofaso/db";
-import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, max } from "drizzle-orm";
 import { genererJeton, hacherMotDePasse, verifierMotDePasse } from "../lib/crypto";
 import { consignerAudit } from "../lib/audit";
+import { notifierRole } from "../lib/notifications";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
 import { SESSION_MEMBRE_COOKIE } from "../middleware/sessionMembre";
+import { moisAPayer, tarifDuCompte } from "@asofaso/core";
 import type { Compte, Paiement } from "@asofaso/core";
 import type { Env, Variables } from "../types";
+
+function euros(centimes: number): string {
+  return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
 
 const membre = new Hono<{ Bindings: Env; Variables: Variables }>();
 
@@ -158,6 +166,13 @@ membre.post("/demandes-personnes", async (c) => {
   const dateNaissance = body.dateNaissance ? String(body.dateNaissance).trim() || null : null;
   const pays = body.pays ? String(body.pays).trim() || null : null;
 
+  const LIENS_PARENTE = ["Enfant", "Conjoint", "Parent", "Autre"] as const;
+  const lienParenteBrut = String(body.lienParente ?? "").trim();
+  if (!LIENS_PARENTE.includes(lienParenteBrut as (typeof LIENS_PARENTE)[number])) {
+    return c.json({ erreur: "Le lien de parenté (enfant, conjoint, parent, autre) est requis." }, 400);
+  }
+  const lienParente = lienParenteBrut as (typeof LIENS_PARENTE)[number];
+
   const db = createDb(c.env.DB);
   let documentCheminR2: string | null = null;
   let documentNomOriginal: string | null = null;
@@ -166,7 +181,9 @@ membre.post("/demandes-personnes", async (c) => {
   if (fichier instanceof File && fichier.size > 0) {
     documentNomOriginal = fichier.name;
     documentCheminR2 = `demandes-personnes/${session.compteNumero}/${Date.now()}-${assainirNomFichier(fichier.name)}`;
-    await c.env.DOCUMENTS.put(documentCheminR2, await fichier.arrayBuffer());
+    // Type MIME conservé (métadonnée R2) : permet un aperçu dans le navigateur
+    // (image/PDF affichés en ligne) plutôt qu'un téléchargement systématique.
+    await c.env.DOCUMENTS.put(documentCheminR2, await fichier.arrayBuffer(), { httpMetadata: { contentType: fichier.type || undefined } });
   }
 
   const maintenant = new Date().toISOString();
@@ -177,6 +194,7 @@ membre.post("/demandes-personnes", async (c) => {
     sexe,
     dateNaissance,
     pays,
+    lienParente,
     documentCheminR2,
     documentNomOriginal,
     statut: "EnAttente",
@@ -188,6 +206,52 @@ membre.post("/demandes-personnes", async (c) => {
     action: "membre.demande_personne",
     cible: `compte:${session.compteNumero}`,
     details: { nom, prenom },
+  });
+
+  await notifierRole(db, "demande_personne", {
+    titre: "Nouvelle demande d'ajout de personne",
+    message: `Compte N° ${session.compteNumero} propose d'ajouter ${prenom} ${nom}.`,
+    lien: "/demandes-personnes",
+  });
+
+  return c.json({ ok: true }, 201);
+});
+
+/**
+ * Demande de modification des coordonnées (section 5.6) : jamais une mise à
+ * jour directe du compte — toujours soumise à validation du trésorier ou de
+ * l'administrateur. Un refus n'empêche pas une nouvelle demande.
+ */
+membre.post("/coordonnees/demander", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const body = await c.req.json<{ telephone?: string; email?: string }>().catch(() => ({}) as Record<string, never>);
+  const telephone = body.telephone?.trim() || null;
+  const email = body.email?.trim() || null;
+  if (!telephone && !email) return c.json({ erreur: "Indiquez au moins un téléphone ou un e-mail." }, 400);
+
+  const db = createDb(c.env.DB);
+  const maintenant = new Date().toISOString();
+  await db.insert(demandesCoordonnees).values({
+    compteNumero: session.compteNumero,
+    telephone,
+    email,
+    statut: "EnAttente",
+    creeLe: maintenant,
+  });
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: null,
+    action: "membre.demande_coordonnees",
+    cible: `compte:${session.compteNumero}`,
+    details: { telephone, email },
+  });
+
+  await notifierRole(db, "demande_coordonnees", {
+    titre: "Nouvelle demande de modification de coordonnées",
+    message: `Compte N° ${session.compteNumero} propose${telephone ? ` téléphone ${telephone}` : ""}${telephone && email ? " et" : ""}${email ? ` e-mail ${email}` : ""}.`,
+    lien: `/comptes/${session.compteNumero}`,
   });
 
   return c.json({ ok: true }, 201);
@@ -226,6 +290,8 @@ membre.get("/tableau-de-bord", async (c) => {
     fraisAdhesionDus: ligneCompte.fraisAdhesionDus,
   };
 
+  const ligneParametres = (await db.select().from(parametresAssociation).where(eq(parametresAssociation.id, 1)).limit(1))[0];
+
   const lignesPaiements = await db
     .select()
     .from(paiementsTable)
@@ -263,6 +329,19 @@ membre.get("/tableau-de-bord", async (c) => {
     .where(eq(demandesPersonnes.compteNumero, session.compteNumero))
     .orderBy(desc(demandesPersonnes.creeLe));
 
+  const demandesCoordonneesDuCompte = await db
+    .select({
+      id: demandesCoordonnees.id,
+      telephone: demandesCoordonnees.telephone,
+      email: demandesCoordonnees.email,
+      statut: demandesCoordonnees.statut,
+      motifRefus: demandesCoordonnees.motifRefus,
+      creeLe: demandesCoordonnees.creeLe,
+    })
+    .from(demandesCoordonnees)
+    .where(eq(demandesCoordonnees.compteNumero, session.compteNumero))
+    .orderBy(desc(demandesCoordonnees.creeLe));
+
   // Information publique uniquement (titre/date/lieu) : jamais l'ordre du jour
   // détaillé ni les présences, réservés au personnel (domaine "assemblees").
   const maintenant = new Date().toISOString();
@@ -275,6 +354,7 @@ membre.get("/tableau-de-bord", async (c) => {
   return c.json({
     assembleesAVenir,
     demandesPersonnes: demandesPersonnesDuCompte,
+    demandesCoordonnees: demandesCoordonneesDuCompte,
     compte: {
       numero: ligneCompte.numero,
       nomPayeur: ligneCompte.nomPayeur,
@@ -286,22 +366,162 @@ membre.get("/tableau-de-bord", async (c) => {
       telephone: ligneCompte.telephone,
       email: ligneCompte.email,
     },
+    // Coordonnées de paiement de l'association (section 5.6) : jamais l'IBAN
+    // complet caché, l'adhérent en a besoin pour payer — seul le personnel
+    // sans accès aux contacts (section 5.10) a une restriction équivalente.
+    coordonneesPaiement: {
+      iban: ligneParametres?.iban ?? null,
+      bic: ligneParametres?.bic ?? null,
+      titulaireCompte: ligneParametres?.titulaireCompte ?? null,
+      numeroWero: ligneParametres?.numeroWero ?? null,
+    },
     detail,
     personnes: personnes.map((p) => ({ nom: p.nom, prenom: p.prenom, role: p.role })),
     // Liste complète (un compte compte au plus quelques centaines de lignes) :
     // nécessaire pour reconstruire la grille annuelle de n'importe quelle année,
-    // pas seulement les tout derniers paiements.
+    // pas seulement les tout derniers paiements. Inclut les déclarations en
+    // attente/refusées (statut exposé) : le détail/solde ci-dessus ne compte,
+    // lui, que les paiements validés (packages/core/cotisation.ts).
     paiements: lignesPaiements
-      .filter((p) => p.statut === "valide")
+      .filter((p) => p.statut !== "annule")
       .map((p) => ({
         id: p.id,
         type: p.type,
         moisConcerne: p.moisConcerne,
         montant: p.montant,
+        statut: p.statut,
         mode: p.mode,
         recuId: recuParPaiement.get(p.id)?.id ?? null,
       })),
   });
+});
+
+// Déclaration de paiement par le membre (section 5.6 bis) : le prochain mois
+// proposé par défaut, même logique que la saisie trésorier (prochain-mois du
+// compte), jamais un paramètre libre — un adhérent ne peut interroger que son
+// propre compte (session).
+membre.get("/paiements/prochain-mois", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const db = createDb(c.env.DB);
+  const compte = (await db.select().from(comptesTable).where(eq(comptesTable.numero, session.compteNumero)).limit(1))[0];
+  if (!compte) return c.json({ erreur: "Compte introuvable." }, 404);
+
+  const dernier = (
+    await db
+      .select({ maxMois: max(paiementsTable.moisConcerne) })
+      .from(paiementsTable)
+      .where(and(eq(paiementsTable.compteNumero, session.compteNumero), eq(paiementsTable.type, "Cotisation"), eq(paiementsTable.statut, "valide")))
+  )[0];
+
+  const { params } = await chargerParametresTarifs(c.env.DB);
+  const moisDepart = dernier?.maxMois ? moisAPayer(dernier.maxMois, 2)[1]! : compte.debutCotisation;
+  const tarif = tarifDuCompte(
+    { numero: compte.numero, formule: compte.formule, statut: compte.statut, debutCotisation: compte.debutCotisation, finCotisation: compte.finCotisation, fraisAdhesionDus: compte.fraisAdhesionDus },
+    params
+  );
+
+  return c.json({ moisDepart, tarif });
+});
+
+const MODES_DECLARABLES = ["Virement", "Wero"] as const;
+
+membre.post("/paiements/declarer", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const body = await c.req
+    .json<{ mois?: string[]; mode?: string; datePaiement?: string; telephone?: string; reference?: string }>()
+    .catch(() => ({}) as Record<string, never>);
+
+  const mois = Array.isArray(body.mois) ? [...new Set(body.mois)].filter((m) => /^\d{4}-\d{2}$/.test(m)) : [];
+  if (mois.length === 0) return c.json({ erreur: "Sélectionnez au moins un mois." }, 400);
+  // Jusqu'à 3 ans en une seule déclaration (payer toute une année, ou plusieurs
+  // années d'un coup) : au-delà, montant/mois invraisemblable (garde-fou 5.6 bis).
+  if (mois.length > 36) return c.json({ erreur: "36 mois au maximum (3 ans) par déclaration." }, 400);
+  if (!body.mode || !MODES_DECLARABLES.includes(body.mode as (typeof MODES_DECLARABLES)[number])) {
+    return c.json({ erreur: "Le moyen de paiement doit être virement ou Wero." }, 400);
+  }
+  const datePaiement = body.datePaiement && /^\d{4}-\d{2}-\d{2}$/.test(body.datePaiement) ? body.datePaiement : new Date().toISOString().slice(0, 10);
+
+  const db = createDb(c.env.DB);
+  const compte = (await db.select().from(comptesTable).where(eq(comptesTable.numero, session.compteNumero)).limit(1))[0];
+  if (!compte) return c.json({ erreur: "Compte introuvable." }, 404);
+  if (compte.statut !== "Actif") return c.json({ erreur: "Ce compte est clos : aucune déclaration possible." }, 409);
+
+  const ligneParametres = (await db.select().from(parametresAssociation).where(eq(parametresAssociation.id, 1)).limit(1))[0];
+  const plafond = ligneParametres?.plafondDeclarationsParJour ?? 36;
+
+  const maintenant = new Date();
+  const maintenantIso = maintenant.toISOString();
+  const aujourdhui = maintenantIso.slice(0, 10);
+
+  const paiementsExistants = await db.select().from(paiementsTable).where(eq(paiementsTable.compteNumero, session.compteNumero));
+
+  // Garde-fou : plafond de mois déclarés par jour, tous comptes confondus pour
+  // ce compte (section 5.6 bis) — une seule déclaration peut déjà couvrir
+  // plusieurs années ; le plafond protège contre un abus répété dans la journée,
+  // pas contre un paiement d'avance légitime sur plusieurs mois.
+  const moisDeclaresAujourdhui = paiementsExistants.filter(
+    (p) => p.origine === "declare_membre" && p.creeLe.slice(0, 10) === aujourdhui
+  ).length;
+  if (moisDeclaresAujourdhui + mois.length > plafond) {
+    return c.json({ erreur: `Limite de ${plafond} mois déclarés par jour atteinte. Réessayez demain, ou contactez le trésorier.` }, 429);
+  }
+
+  // Garde-fou : anti-doublon (même compte, même mois déjà déclaré ou validé).
+  const moisDejaCouverts = new Set(
+    paiementsExistants
+      .filter((p) => p.type === "Cotisation" && (p.statut === "valide" || p.statut === "en_attente_validation"))
+      .map((p) => p.moisConcerne?.slice(0, 7))
+  );
+  const doublons = mois.filter((m) => moisDejaCouverts.has(m));
+  if (doublons.length > 0) {
+    return c.json({ erreur: `Déjà déclaré ou validé pour : ${doublons.join(", ")}.` }, 409);
+  }
+
+  const { params } = await chargerParametresTarifs(c.env.DB);
+  const tarif = tarifDuCompte(
+    { numero: compte.numero, formule: compte.formule, statut: compte.statut, debutCotisation: compte.debutCotisation, finCotisation: compte.finCotisation, fraisAdhesionDus: compte.fraisAdhesionDus },
+    params
+  );
+
+  for (const m of mois) {
+    await db.insert(paiementsTable).values({
+      compteNumero: session.compteNumero,
+      datePaiement,
+      type: "Cotisation",
+      moisConcerne: `${m}-01`,
+      montant: tarif,
+      mode: body.mode as (typeof MODES_DECLARABLES)[number],
+      note: body.reference?.trim() || null,
+      origine: "declare_membre",
+      statut: "en_attente_validation",
+      creeLe: maintenantIso,
+    });
+  }
+
+  const telephone = body.telephone?.trim();
+  if (telephone && telephone !== compte.telephone) {
+    await db.update(comptesTable).set({ telephone }).where(eq(comptesTable.numero, session.compteNumero));
+  }
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: null,
+    action: "membre.declarer_paiement",
+    cible: `compte:${session.compteNumero}`,
+    details: { mois, mode: body.mode, montant: tarif * mois.length },
+  });
+
+  const moisLabel = mois.map((m) => m.split("-").reverse().join("/")).join(", ");
+  await notifierRole(db, "declaration_paiement", {
+    titre: "Nouvelle déclaration de paiement",
+    message: `N° ${compte.numero} ${compte.nomPayeur} ${compte.prenomsPayeur} déclare ${euros(tarif * mois.length)} pour ${moisLabel} (${body.mode}).`,
+    lien: "/paiements",
+  });
+
+  return c.json({ ok: true, montant: tarif * mois.length }, 201);
 });
 
 membre.get("/recus/:id/pdf", async (c) => {

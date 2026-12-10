@@ -37,7 +37,13 @@ recusRouter.get("/", async (c) => {
     .orderBy(desc(recusTable.genereLe));
 
   const paiementsLignes = await db
-    .select({ id: paiementsTable.id, mode: paiementsTable.mode, statut: paiementsTable.statut })
+    .select({
+      id: paiementsTable.id,
+      mode: paiementsTable.mode,
+      statut: paiementsTable.statut,
+      typeAnnulation: paiementsTable.typeAnnulation,
+      dateRemboursement: paiementsTable.dateRemboursement,
+    })
     .from(paiementsTable);
   const paiementParId = new Map(paiementsLignes.map((p) => [p.id, p]));
   const avoirParOrigine = new Map(lignes.filter((l) => l.recuOrigineId !== null).map((l) => [l.recuOrigineId as number, l.numero]));
@@ -58,6 +64,8 @@ recusRouter.get("/", async (c) => {
       montant: l.montant,
       mode: l.type === "Avoir" ? null : paiement?.mode ?? null,
       paiementAnnule: l.type === "Recu" && paiement?.statut === "annule",
+      typeAnnulation: l.type === "Recu" ? paiement?.typeAnnulation ?? null : null,
+      dateRemboursement: l.type === "Recu" ? paiement?.dateRemboursement ?? null : null,
       avoirLie: l.type === "Recu" ? avoirParOrigine.get(l.id) ?? null : null,
       recuOrigineNumero: l.type === "Avoir" && l.recuOrigineId !== null ? numeroParId.get(l.recuOrigineId) ?? null : null,
     };

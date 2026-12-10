@@ -24,6 +24,7 @@ demandesRouter.get("/", async (c) => {
       sexe: demandesPersonnes.sexe,
       dateNaissance: demandesPersonnes.dateNaissance,
       pays: demandesPersonnes.pays,
+      lienParente: demandesPersonnes.lienParente,
       documentNomOriginal: demandesPersonnes.documentNomOriginal,
       statut: demandesPersonnes.statut,
       motifRefus: demandesPersonnes.motifRefus,
@@ -114,6 +115,22 @@ demandesRouter.post("/:id/refuser", async (c) => {
   return c.json({ ok: true });
 });
 
+const TYPES_MIME_PAR_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+
+function devinerTypeMime(nomFichier: string): string {
+  const extension = nomFichier.split(".").pop()?.toLowerCase() ?? "";
+  return TYPES_MIME_PAR_EXTENSION[extension] ?? "application/octet-stream";
+}
+
+// Aperçu dans le navigateur par défaut (ex. image/PDF affichés en ligne, sans
+// quitter l'application) ; `?telecharger=1` force le téléchargement classique.
 demandesRouter.get("/:id/document", async (c) => {
   const id = Number(c.req.param("id"));
   const db = createDb(c.env.DB);
@@ -123,8 +140,17 @@ demandesRouter.get("/:id/document", async (c) => {
   const objet = await c.env.DOCUMENTS.get(demande.documentCheminR2);
   if (!objet) return c.json({ erreur: "Fichier introuvable dans le stockage." }, 404);
 
+  const nomFichier = demande.documentNomOriginal ?? "document";
+  // Les documents déposés avant l'ajout du type MIME à l'upload n'en ont
+  // aucun en métadonnée R2 : on le devine alors depuis l'extension du nom.
+  const typeMime = objet.httpMetadata?.contentType || devinerTypeMime(nomFichier);
+  const disposition = c.req.query("telecharger") ? "attachment" : "inline";
+
   return new Response(objet.body as unknown as BodyInit, {
-    headers: { "Content-Disposition": `attachment; filename="${demande.documentNomOriginal ?? "document"}"` },
+    headers: {
+      "Content-Type": typeMime,
+      "Content-Disposition": `${disposition}; filename="${nomFichier.replace(/"/g, "")}"`,
+    },
   });
 });
 

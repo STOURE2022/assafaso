@@ -9,6 +9,7 @@ import {
 import { asc, desc, eq } from "drizzle-orm";
 import { exigerRole } from "../middleware/roles";
 import { consignerAudit } from "../lib/audit";
+import { notifierTousMembresActifs } from "../lib/notifications";
 import type { Env, Variables } from "../types";
 
 const assembleesRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -44,6 +45,13 @@ assembleesRouter.post("/", exigerEcriture, async (c) => {
     cible: `assemblee:${insertion[0]!.id}`,
     details: { titre: body.titre, date: body.date },
   });
+
+  const dateLibelle = new Date(body.date).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+  await notifierTousMembresActifs(
+    db,
+    `Nouvelle assemblée : ${body.titre}`,
+    `Le ${dateLibelle}${body.lieu ? ` · ${body.lieu}` : ""}. Plus de détails dans votre espace adhérent.`
+  );
 
   return c.json(insertion[0], 201);
 });

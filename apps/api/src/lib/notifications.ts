@@ -36,7 +36,10 @@ export type CategorieNotification =
   | "compte_relancer"
   | "import_termine"
   | "ecart_remise"
-  | "dependant_eligibilite";
+  | "dependant_eligibilite"
+  | "demande_personne"
+  | "declaration_paiement"
+  | "demande_coordonnees";
 
 interface MetaCategorie {
   titre: string;
@@ -85,6 +88,21 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
     libelleRoles: "Administrateur, Trésorier, Secrétaire",
     roles: ["Administrateur", "Tresorier", "Secretaire"],
   },
+  demande_personne: {
+    titre: "Nouvelle demande d'ajout de personne à traiter",
+    libelleRoles: "Administrateur, Trésorier, Secrétaire",
+    roles: ["Administrateur", "Tresorier", "Secretaire"],
+  },
+  declaration_paiement: {
+    titre: "Nouvelle déclaration de paiement à vérifier",
+    libelleRoles: "Administrateur, Trésorier",
+    roles: ["Administrateur", "Tresorier"],
+  },
+  demande_coordonnees: {
+    titre: "Nouvelle demande de modification de coordonnées",
+    libelleRoles: "Administrateur, Trésorier",
+    roles: ["Administrateur", "Tresorier"],
+  },
 };
 
 /**
@@ -130,6 +148,76 @@ export async function notifierRole(
     nombre++;
   }
   return nombre;
+}
+
+/**
+ * Alerte un adhérent dans son espace (canal "dans l'app" uniquement, jamais
+ * d'e-mail ici) : réutilise l'infrastructure des messages groupés (section
+ * 5.3), une annonce à un seul destinataire. Utilisé pour prévenir du résultat
+ * d'une déclaration de paiement (validée ou refusée, section 5.6 bis).
+ */
+export async function notifierMembre(db: Db, compteNumero: number, titre: string, message: string): Promise<void> {
+  const maintenant = new Date().toISOString();
+  const insertion = await db
+    .insert(annoncesTable)
+    .values({
+      titre,
+      message,
+      canalEmail: false,
+      canalApp: true,
+      filtreType: "Manuel",
+      filtreResume: "Alerte automatique — déclaration de paiement",
+      nbDestinataires: 1,
+      nbExclus: 0,
+      creePar: null,
+      creeLe: maintenant,
+    })
+    .returning({ id: annoncesTable.id });
+  await db.insert(annoncesDestinataires).values({
+    annonceId: insertion[0]!.id,
+    compteNumero,
+    canal: "DansApp",
+    statut: "Envoye",
+    creeLe: maintenant,
+  });
+}
+
+/**
+ * Diffuse une alerte "DansApp" à tous les comptes actifs — réutilise
+ * l'infrastructure des messages groupés (section 5.3), comme `notifierMembre`
+ * mais pour toute l'association d'un coup (ex. nouvelle assemblée créée).
+ */
+export async function notifierTousMembresActifs(db: Db, titre: string, message: string): Promise<void> {
+  const comptesActifs = await db.select({ numero: comptesTable.numero }).from(comptesTable).where(eq(comptesTable.statut, "Actif"));
+  if (comptesActifs.length === 0) return;
+
+  const maintenant = new Date().toISOString();
+  const insertion = await db
+    .insert(annoncesTable)
+    .values({
+      titre,
+      message,
+      canalEmail: false,
+      canalApp: true,
+      filtreType: "Manuel",
+      filtreResume: "Alerte automatique — tous les comptes actifs",
+      nbDestinataires: comptesActifs.length,
+      nbExclus: 0,
+      creePar: null,
+      creeLe: maintenant,
+    })
+    .returning({ id: annoncesTable.id });
+  const annonceId = insertion[0]!.id;
+
+  for (const compte of comptesActifs) {
+    await db.insert(annoncesDestinataires).values({
+      annonceId,
+      compteNumero: compte.numero,
+      canal: "DansApp",
+      statut: "Envoye",
+      creeLe: maintenant,
+    });
+  }
 }
 
 function euros(centimes: number): string {
@@ -213,6 +301,44 @@ export async function verifierEligibiliteDependants(db: Db): Promise<number> {
   }
 
   return nbAlertes;
+}
+
+/**
+ * Resynchronise `dernierNiveauNotifie` pour un seul compte, juste après un
+ * changement de statut de paiement (validation, refus ou annulation d'une
+ * déclaration de l'adhérent) : sans ça, ce champ — utilisé entre autres par le
+ * compteur de relances de la barre de navigation — resterait figé jusqu'au
+ * prochain passage du résumé quotidien (une fois par jour).
+ */
+export async function recalculerNiveauRelance(db: Db, d1: D1Database, compteNumero: number): Promise<void> {
+  const ligne = (await db.select().from(comptesTable).where(eq(comptesTable.numero, compteNumero)).limit(1))[0];
+  if (!ligne || ligne.statut !== "Actif") return;
+
+  const { params, jourLimite } = await chargerParametresTarifs(d1);
+  const paiementsBruts = await db.select().from(paiementsTable).where(eq(paiementsTable.compteNumero, compteNumero));
+  const mesPaiements: Paiement[] = paiementsBruts.map((p) => ({
+    compteNumero: p.compteNumero,
+    type: p.type,
+    moisConcerne: p.moisConcerne,
+    montant: p.montant,
+    statut: p.statut,
+  }));
+
+  const compte: Compte = {
+    numero: ligne.numero,
+    formule: ligne.formule,
+    statut: ligne.statut,
+    debutCotisation: ligne.debutCotisation,
+    finCotisation: ligne.finCotisation,
+    fraisAdhesionDus: ligne.fraisAdhesionDus,
+  };
+  const detail = calculerDetailCompte(compte, mesPaiements, params, new Date(), jourLimite);
+  const resteAdh = resteAdhesion(compte.fraisAdhesionDus, adhesionPayee(mesPaiements, compte.numero));
+  const niveau = niveauRelance(compte, detail.moisRetard, resteAdh, params.seuils);
+
+  if (niveau !== ligne.dernierNiveauNotifie) {
+    await db.update(comptesTable).set({ dernierNiveauNotifie: niveau }).where(eq(comptesTable.numero, compteNumero));
+  }
 }
 
 export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
