@@ -74,8 +74,17 @@ body {
   font-size: var(--font-scale);
 }
 
-a {
-  color: var(--color-primary);
+/*
+ * Dans @layer base (comme Tailwind) plutôt qu'en dehors de tout layer : une
+ * règle hors-layer gagne toujours sur les utilitaires Tailwind (layer
+ * "utilities"), quelle que soit la spécificité — un lien stylé en bouton
+ * (ex. bg-[...] text-white) restait alors coloré par --color-primary et son
+ * texte devenait invisible sur un fond de la même teinte.
+ */
+@layer base {
+  a {
+    color: var(--color-primary);
+  }
 }
 
 /* Filet de sécurité derrière color-scheme ci-dessus : certains navigateurs ne

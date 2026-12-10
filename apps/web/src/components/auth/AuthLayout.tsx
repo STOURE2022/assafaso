@@ -31,7 +31,7 @@ const ARGUMENTS = [
  */
 export function AuthLayout({ segments, children }: { segments: Segment[]; children: ReactNode }) {
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexWrap: "wrap", background: "#F4F6F4", fontFamily: "Inter, system-ui, sans-serif", color: "#12201A" }}>
+    <div style={{ minHeight: "100vh", background: "#F4F6F4", fontFamily: "Inter, system-ui, sans-serif", color: "#12201A" }} className="flex flex-wrap">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
         .auth-seg{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font:600 14px Inter,sans-serif;color:#4F6058;cursor:pointer}
@@ -46,7 +46,13 @@ export function AuthLayout({ segments, children }: { segments: Segment[]; childr
         .auth-h1,.auth-h2{font-family:'Plus Jakarta Sans',Inter,sans-serif}
       `}</style>
 
-      <div style={{ flex: "1 1 440px", boxSizing: "border-box", padding: 56, background: "#0B4F40", color: "#fff", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 48 }}>
+      {/* Panneau de présentation : masqué sous le breakpoint md pour laisser toute la
+          place au formulaire sur mobile (sinon un pavé fixe de 56px de marge et un
+          titre à 40px écrasaient l'écran sur un petit téléphone). */}
+      <div
+        className="hidden md:flex md:flex-1 flex-col justify-between gap-12 p-10 lg:p-14"
+        style={{ flexBasis: 440, boxSizing: "border-box", background: "#0B4F40", color: "#fff" }}
+      >
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: "#fff", color: "#0B4F40", display: "flex", alignItems: "center", justifyContent: "center" }} className="auth-h1">
             <span style={{ fontWeight: 800, fontSize: 22 }}>A</span>
@@ -56,7 +62,7 @@ export function AuthLayout({ segments, children }: { segments: Segment[]; childr
           </span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-          <h1 className="auth-h1" style={{ margin: 0, fontSize: 40, lineHeight: 1.15, fontWeight: 800, maxWidth: 440 }}>
+          <h1 className="auth-h1 text-[32px] lg:text-[40px]" style={{ margin: 0, lineHeight: 1.15, fontWeight: 800, maxWidth: 440 }}>
             Les cotisations de l'association, claires pour tous.
           </h1>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -75,8 +81,17 @@ export function AuthLayout({ segments, children }: { segments: Segment[]; childr
         <span style={{ fontSize: 13, color: "#B7D6CB" }}>Association ASOFASO · Espace de gestion</span>
       </div>
 
-      <div style={{ flex: "1.1 1 480px", boxSizing: "border-box", padding: "40px 24px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ width: "100%", maxWidth: 440, boxSizing: "border-box", background: "#fff", border: "1px solid #E3E8E4", borderRadius: 20, padding: 32, boxShadow: "0 12px 32px rgba(18,32,26,0.08)", display: "flex", flexDirection: "column", gap: 24 }}>
+      <div className="flex-1 w-full flex items-center justify-center px-4 py-8 sm:px-6 md:py-10">
+        <div style={{ width: "100%", maxWidth: 440, boxSizing: "border-box", background: "#fff", border: "1px solid #E3E8E4", borderRadius: 20, boxShadow: "0 12px 32px rgba(18,32,26,0.08)", display: "flex", flexDirection: "column", gap: 24 }} className="p-6 sm:p-8">
+          {/* Repère de marque affiché uniquement sur mobile, puisque le panneau vert ci-dessus est masqué à cette largeur. */}
+          <div className="flex md:hidden items-center gap-2.5">
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "#0B4F40", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }} className="auth-h1">
+              <span style={{ fontWeight: 800, fontSize: 17 }}>A</span>
+            </div>
+            <span className="auth-h1" style={{ fontSize: 17, fontWeight: 800, letterSpacing: "0.02em" }}>
+              ASOFASO
+            </span>
+          </div>
           <div style={{ display: "flex", gap: 4, padding: 4, background: "#EAEFEB", borderRadius: 12 }}>
             {segments.map((s) => (
               <button key={s.label} type="button" className="auth-seg" aria-pressed={s.active} onClick={s.onClick}>

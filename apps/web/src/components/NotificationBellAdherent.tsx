@@ -20,7 +20,7 @@ export function NotificationBellAdherent() {
       <button
         onClick={() => setOuvert((o) => !o)}
         aria-label={`Annonces${nonLues > 0 ? ` (${nonLues} non lue${nonLues > 1 ? "s" : ""})` : ""}`}
-        className="relative w-9 h-9 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center cursor-pointer"
+        className="relative w-9 h-9 rounded-[10px] border border-white/20 bg-white/10 hover:bg-white/15 text-white flex items-center justify-center cursor-pointer transition-colors"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -36,7 +36,10 @@ export function NotificationBellAdherent() {
       {ouvert && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOuvert(false)} />
-          <div className="absolute top-11 right-0 w-[340px] max-w-[90vw] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-lg overflow-hidden z-20">
+          {/* Positionné en `fixed` ancré au coin de l'écran (pas `absolute` au bouton) :
+              sur mobile, le bouton n'est pas au bord droit de l'écran, donc un panneau
+              large ancré à son propre bord droit débordait hors champ à gauche. */}
+          <div className="fixed top-16 right-4 left-4 sm:left-auto sm:w-[340px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-lg overflow-hidden z-20">
             <div className="flex justify-between items-center px-4 py-3 border-b border-[var(--color-border)]">
               <h2 className="m-0 text-sm font-extrabold">Annonces</h2>
               {nonLues > 0 && (

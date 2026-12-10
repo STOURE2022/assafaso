@@ -37,7 +37,10 @@ export function NotificationBell() {
       {ouvert && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOuvert(false)} />
-          <div className="absolute top-12 right-0 w-[380px] max-w-[90vw] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-lg overflow-hidden z-20">
+          {/* Positionné en `fixed` ancré au coin de l'écran (pas `absolute` au bouton) :
+              sur mobile, le bouton n'est pas au bord droit de l'écran, donc un panneau
+              large ancré à son propre bord droit débordait hors champ à gauche. */}
+          <div className="fixed top-16 right-4 left-4 sm:left-auto sm:w-[380px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-lg overflow-hidden z-20">
             <div className="flex justify-between items-center px-4 py-3 border-b border-[var(--color-border)]">
               <h2 className="m-0 text-sm font-extrabold">Notifications</h2>
               {nonLues > 0 && (
