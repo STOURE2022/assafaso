@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
+import { BadgeNiveau } from "../components/ui/BadgeNiveau";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
 import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
@@ -42,11 +43,21 @@ function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 
-function badgeStatut(ligne: LigneCompte): { statut: "succes" | "attention" | "danger" | "neutre"; icone: string } {
-  if (ligne.statut !== "Actif") return { statut: "neutre", icone: "●" };
-  if (ligne.statutPaiement === "a_jour" || ligne.statutPaiement === "a_jour_avance") return { statut: "succes", icone: "●" };
-  if (ligne.niveau <= 2) return { statut: "attention", icone: "▲" };
-  return { statut: "danger", icone: "■" };
+function badgeStatut(ligne: LigneCompte): { statut: "succes" | "attention" | "danger" | "neutre"; niveau: 1 | 2 | 3 | 4 | null; icone: string } {
+  if (ligne.statut !== "Actif") return { statut: "neutre", niveau: null, icone: "●" };
+  if (ligne.statutPaiement === "a_jour" || ligne.statutPaiement === "a_jour_avance") return { statut: "succes", niveau: null, icone: "●" };
+  const niveau = Math.min(4, Math.max(1, ligne.niveau)) as 1 | 2 | 3 | 4;
+  return { statut: niveau <= 2 ? "attention" : "danger", niveau, icone: niveau <= 2 ? "▲" : "■" };
+}
+
+function BadgeCompteStatut({ ligne, b }: { ligne: LigneCompte; b: ReturnType<typeof badgeStatut> }) {
+  const libelle = (
+    <>
+      {b.icone} {ligne.statut !== "Actif" ? "Compte clos" : ligne.statutLabel}
+    </>
+  );
+  if (b.niveau) return <BadgeNiveau niveau={b.niveau}>{libelle}</BadgeNiveau>;
+  return <Badge statut={b.statut}>{libelle}</Badge>;
 }
 
 export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
@@ -244,9 +255,7 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
                     </td>
                     <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-sm">{c.formule}</td>
                     <td className="py-2.5 px-3 border-b border-[var(--color-border)]">
-                      <Badge statut={b.statut}>
-                        {b.icone} {c.statut !== "Actif" ? "Compte clos" : c.statutLabel}
-                      </Badge>
+                      <BadgeCompteStatut ligne={c} b={b} />
                     </td>
                     <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-sm font-bold">
                       {c.resteTotal > 0 ? euros(c.resteTotal) : "—"}
@@ -281,9 +290,7 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
                       N° {c.numero} · {c.formule}
                     </div>
                   </div>
-                  <Badge statut={b.statut}>
-                    {b.icone} {c.statut !== "Actif" ? "Compte clos" : c.statutLabel}
-                  </Badge>
+                  <BadgeCompteStatut ligne={c} b={b} />
                 </div>
                 <div className="text-sm text-[var(--color-text-muted)] mt-2.5">
                   Reste <span className="font-bold text-[var(--color-text)]">{c.resteTotal > 0 ? euros(c.resteTotal) : "—"}</span>

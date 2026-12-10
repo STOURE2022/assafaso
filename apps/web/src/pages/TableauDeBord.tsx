@@ -4,6 +4,7 @@ import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { api, ApiError } from "../lib/api";
 import { exporterExcel, type ColonneExport } from "../lib/exporter";
+import { COULEUR_NIVEAU } from "../lib/niveauRelance";
 import type { Preferences } from "../hooks/usePreferences";
 import type { Utilisateur } from "../hooks/useSession";
 
@@ -168,7 +169,7 @@ interface DonneesTableauDeBord {
 }
 
 const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
-const LIEN_PAR_CLE: Record<string, string> = { retard: "/comptes?niveau=1", especes: "/caisse", ecart: "/caisse" };
+const LIEN_PAR_CLE: Record<string, string> = { retard: "/comptes?niveau=1", especes: "/caisse", ecart: "/caisse", declarations: "/paiements" };
 
 function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -314,15 +315,6 @@ function GraphiqueNiveau({ niveaux }: { niveaux: DonneesTableauDeBord["retardsPa
   const valeurs = ([1, 2, 3, 4] as const).map((n) => niveaux[String(n) as "1" | "2" | "3" | "4"] ?? 0);
   const max = Math.max(1, ...valeurs);
   const total = valeurs.reduce((s, v) => s + v, 0);
-  // Gravité croissante du niveau 1 au niveau 4 : même teinte ambre/rouge que
-  // partout ailleurs dans l'app, mais quatre intensités distinctes plutôt que
-  // deux paires identiques, pour qu'un coup d'œil distingue bien les niveaux.
-  const COULEURS: Record<1 | 2 | 3 | 4, string> = {
-    1: "color-mix(in oklab, var(--color-warning) 55%, var(--color-surface-2))",
-    2: "var(--color-warning)",
-    3: "color-mix(in oklab, var(--color-danger) 70%, var(--color-warning))",
-    4: "var(--color-danger)",
-  };
 
   return (
     <div>
@@ -344,7 +336,7 @@ function GraphiqueNiveau({ niveaux }: { niveaux: DonneesTableauDeBord["retardsPa
               <span className="flex-1 bg-[var(--color-surface-2)] rounded-full h-2.5 overflow-hidden">
                 <span
                   className="block h-full rounded-full"
-                  style={{ background: COULEURS[niveau], width: valeur === 0 ? 0 : `${Math.max(4, (valeur / max) * 100)}%` }}
+                  style={{ background: COULEUR_NIVEAU[niveau], width: valeur === 0 ? 0 : `${Math.max(4, (valeur / max) * 100)}%` }}
                 />
               </span>
               <span className="w-6 flex-none text-right text-sm font-extrabold">{valeur}</span>

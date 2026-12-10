@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
+import { BadgeNiveau } from "../components/ui/BadgeNiveau";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
 import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
@@ -39,10 +40,6 @@ const COLONNES_RETARD: ColonneExport[] = [
 
 function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-}
-
-function badgeNiveau(niveau: number): { statut: "attention" | "danger"; } {
-  return { statut: niveau <= 2 ? "attention" : "danger" };
 }
 
 export function RapportRetards() {
@@ -126,7 +123,7 @@ export function RapportRetards() {
                     {l.nomPayeur} {l.prenomsPayeur}
                   </td>
                   <td className="py-2 px-3 border-b border-[var(--color-border)]">
-                    <Badge statut={badgeNiveau(l.niveau).statut}>Niveau {l.niveau}</Badge>
+                    <BadgeNiveau niveau={l.niveau as 1 | 2 | 3 | 4}>Niveau {l.niveau}</BadgeNiveau>
                   </td>
                   <td className="py-2 px-3 border-b border-[var(--color-border)] text-sm">{l.moisRetard} mois</td>
                   <td className="py-2 px-3 border-b border-[var(--color-border)] text-sm">{l.dernierMoisRegle?.slice(0, 7) ?? "—"}</td>

@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { domainesVisibles, LIBELLES_ROLES } from "@asofaso/shared";
 import { NotificationBell } from "../components/NotificationBell";
 import { useServiceWorkerUpdate } from "../hooks/useServiceWorkerUpdate";
+import { useNavCompteurs, type NavCompteurs } from "../hooks/useNavCompteurs";
 import type { Utilisateur } from "../hooks/useSession";
 
 function cheminDomaine(cle: string): string | null {
@@ -25,6 +26,7 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
   const navigate = useNavigate();
   const domaines = domainesVisibles(utilisateur.role);
   const { disponible: majDisponible, actualiser } = useServiceWorkerUpdate();
+  const compteurs = useNavCompteurs();
 
   async function deconnexion() {
     await onDeconnexion();
@@ -72,7 +74,7 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
             const chemin = cheminDomaine(d.cle);
             const acces = d.acces[utilisateur.role];
             return (
-              <div key={d.cle} className="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-semibold">
+              <div key={d.cle} className="flex items-center justify-between gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold">
                 {chemin ? (
                   <NavLink
                     to={chemin}
@@ -84,6 +86,11 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
                   </NavLink>
                 ) : (
                   <span className="flex-1 text-[var(--color-text-muted)]">{d.libelle}</span>
+                )}
+                {!!compteurs[d.cle as keyof NavCompteurs] && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--color-danger)] text-white text-[11px] font-extrabold flex items-center justify-center flex-none">
+                    {compteurs[d.cle as keyof NavCompteurs]! > 99 ? "99+" : compteurs[d.cle as keyof NavCompteurs]}
+                  </span>
                 )}
                 {acces === "L" ? (
                   <span className="text-[11px] font-bold text-[var(--color-text-muted)] bg-[var(--color-surface-2)] rounded-full px-2 py-0.5">

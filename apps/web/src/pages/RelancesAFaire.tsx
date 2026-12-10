@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge } from "../components/ui/Badge";
+import { BadgeNiveau } from "../components/ui/BadgeNiveau";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
 
@@ -18,10 +18,6 @@ interface CompteARelancer {
 
 function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-}
-
-function badgeNiveau(niveau: number): "attention" | "danger" {
-  return niveau <= 2 ? "attention" : "danger";
 }
 
 export function RelancesAFaire() {
@@ -98,9 +94,9 @@ export function RelancesAFaire() {
                 </div>
                 <div className="text-xs text-[var(--color-text-muted)] font-mono">N° {c.numero}</div>
               </div>
-              <Badge statut={badgeNiveau(c.niveau)}>
+              <BadgeNiveau niveau={c.niveau as 1 | 2 | 3 | 4}>
                 Niveau {c.niveau} · {euros(c.resteTotal)} restant
-              </Badge>
+              </BadgeNiveau>
             </div>
 
             <button
