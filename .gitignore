@@ -13,6 +13,8 @@ coverage/
 *.sqlite3
 import.generated.sql
 diagnostic.generated.sql
+scripts/import/RAPPORT_IMPORT.md
+scripts/import/import_anomalies.csv
 scripts/charge/dernier-rapport.json
 .claude/
 *.tsbuildinfo

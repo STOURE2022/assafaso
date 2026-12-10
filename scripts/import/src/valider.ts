@@ -1,128 +1,152 @@
-import {
-  adhesionPayee,
-  moisReference,
-  niveauRelance,
-  resteAdhesion,
-  resteTotal,
-  statutPaiementCompte,
-  tarifDuCompte,
-  tropPercu,
-  type Paiement,
-  type ParametresTarifs,
-} from "@asofaso/core";
-import type { CompteFinal, PaiementFinal, PersonneFinale } from "./transformer";
+import { readFileSync } from "node:fs";
+import type { CompteFinal, PaiementFinal } from "./transformer";
 
-const PARAMS: ParametresTarifs = {
-  tarifFamille: 1000,
-  tarifIndividuel: 1000,
-  debutSuivi: "2024-01-01",
-  seuils: { niveau1: 1, niveau2: 2, niveau3: 4, niveau4: 6 },
-};
-
-const DATE_REFERENCE = new Date("2026-12-04T00:00:00Z");
-const JOUR_LIMITE = 10;
-
-function ligne(label: string, obtenu: unknown, attendu: unknown) {
-  const ok = JSON.stringify(obtenu) === JSON.stringify(attendu);
-  console.log(`${ok ? "✓" : "✗"} ${label} — obtenu=${JSON.stringify(obtenu)} attendu=${JSON.stringify(attendu)}`);
-  return ok;
+interface LigneParcours {
+  numero: number;
+  provisoire: boolean;
+  nom: string;
+  prenom: string;
+  premierMoisPaye: string | null;
+  dernierMoisPaye: string | null;
+  nbMoisPayes: number;
+  finType: string | null;
+  finDate: string | null;
+  statutPropose: string;
 }
 
-export function validerContreReference(comptes: CompteFinal[], personnes: PersonneFinale[], paiements: PaiementFinal[]) {
-  const moisRef = moisReference(DATE_REFERENCE, JOUR_LIMITE);
-  console.log(`Mois de référence calculé : ${moisRef} (attendu 2026-11-01)\n`);
+interface LignePaiementRef {
+  numero: number;
+  type: "cotisation" | "adhesion";
+  periode: string;
+  montantCentimes: number;
+}
 
-  const paiementsParCompte = new Map<number, Paiement[]>();
+function parseCsv(chemin: string): string[][] {
+  const texte = readFileSync(chemin, "utf8").replace(/^﻿/, "");
+  return texte
+    .split(/\r?\n/)
+    .filter((l) => l.length > 0)
+    .map((l) => l.split(";"));
+}
+
+export function chargerParcoursReference(chemin: string): Map<number, LigneParcours> {
+  const [, ...lignes] = parseCsv(chemin);
+  const carte = new Map<number, LigneParcours>();
+  for (const l of lignes) {
+    const numero = Number(l[0]);
+    carte.set(numero, {
+      numero,
+      provisoire: l[1] === "oui",
+      nom: l[2] ?? "",
+      prenom: l[3] ?? "",
+      premierMoisPaye: l[7] || null,
+      dernierMoisPaye: l[8] || null,
+      nbMoisPayes: Number(l[9] ?? 0),
+      finType: l[16] || null,
+      finDate: l[17] || null,
+      statutPropose: l[18] ?? "",
+    });
+  }
+  return carte;
+}
+
+export function chargerPaiementsReference(chemin: string): LignePaiementRef[] {
+  const [, ...lignes] = parseCsv(chemin);
+  return lignes.map((l) => ({
+    numero: Number(l[0]),
+    type: l[1] as "cotisation" | "adhesion",
+    periode: l[2]!,
+    montantCentimes: Math.round(Number(l[3]) * 100),
+  }));
+}
+
+function cle(numero: number, type: string, periode: string): string {
+  return `${numero}|${type}|${periode}`;
+}
+
+export interface RapportReconciliation {
+  nbComptesObtenu: number;
+  nbComptesAttendu: number;
+  comptesManquants: number[];
+  comptesEnTrop: number[];
+  ecartsParcours: Array<{ numero: number; champ: string; obtenu: unknown; attendu: unknown }>;
+  paiementsManquants: Array<{ numero: number; type: string; periode: string; montantCentimes: number }>;
+  paiementsEnTrop: Array<{ numero: number; type: string; periode: string; montantCentimes: number }>;
+  paiementsMontantDifferent: Array<{ numero: number; type: string; periode: string; obtenu: number; attendu: number }>;
+  totalAdhesionsObtenu: number;
+  totalCotisationsObtenu: number;
+}
+
+export function reconcilier(
+  comptes: CompteFinal[],
+  paiements: PaiementFinal[],
+  parcoursRef: Map<number, LigneParcours>,
+  paiementsRef: LignePaiementRef[]
+): RapportReconciliation {
+  const numerosObtenus = new Set(comptes.map((c) => c.numero));
+  const numerosAttendus = new Set(parcoursRef.keys());
+
+  const comptesManquants = [...numerosAttendus].filter((n) => !numerosObtenus.has(n)).sort((a, b) => a - b);
+  const comptesEnTrop = [...numerosObtenus].filter((n) => !numerosAttendus.has(n)).sort((a, b) => a - b);
+
+  const paiementsParCompte = new Map<number, PaiementFinal[]>();
   for (const p of paiements) {
     const liste = paiementsParCompte.get(p.compteNumero) ?? [];
-    liste.push({ compteNumero: p.compteNumero, type: p.type, moisConcerne: p.moisConcerne, montant: p.montant, statut: "valide" });
+    liste.push(p);
     paiementsParCompte.set(p.compteNumero, liste);
   }
 
-  let aJour = 0;
-  let enRetard = 0;
-  const parNiveau = { 1: 0, 2: 0, 3: 0, 4: 0 };
-  let resteRecouvrable = 0;
-  const retards: Array<{ numero: number; mois: number; montant: number }> = [];
-  const comptesClosAvecSolde: Array<{ numero: number; solde: number }> = [];
-  const tropPercus: Array<{ numero: number; montant: number }> = [];
+  const ecartsParcours: RapportReconciliation["ecartsParcours"] = [];
+  for (const [numero, ref] of parcoursRef) {
+    if (!numerosObtenus.has(numero)) continue;
+    const mesPaiements = (paiementsParCompte.get(numero) ?? []).filter((p) => p.type === "Cotisation");
+    const periodes = mesPaiements.map((p) => p.moisConcerne!).sort();
+    const premier = periodes[0]?.slice(0, 7) ?? null;
+    const dernier = periodes.at(-1)?.slice(0, 7) ?? null;
+    if (premier !== ref.premierMoisPaye) ecartsParcours.push({ numero, champ: "premier_mois_paye", obtenu: premier, attendu: ref.premierMoisPaye });
+    if (dernier !== ref.dernierMoisPaye) ecartsParcours.push({ numero, champ: "dernier_mois_paye", obtenu: dernier, attendu: ref.dernierMoisPaye });
+    if (periodes.length !== ref.nbMoisPayes) ecartsParcours.push({ numero, champ: "nb_mois_payes", obtenu: periodes.length, attendu: ref.nbMoisPayes });
+  }
 
-  for (const c of comptes) {
-    const mesPaiements = paiementsParCompte.get(c.numero) ?? [];
-    const resultat = statutPaiementCompte(c, mesPaiements, PARAMS, moisRef);
-    const tarif = tarifDuCompte(c, PARAMS);
-    const resteAdh = resteAdhesion(c.fraisAdhesionDus, adhesionPayee(mesPaiements, c.numero));
+  const obtenusParCle = new Map<string, number>();
+  for (const p of paiements) {
+    const type = p.type === "Cotisation" ? "cotisation" : "adhesion";
+    // Référence : période = "AAAA-MM" pour une cotisation, "AAAA" seul pour une adhésion.
+    const periode = type === "cotisation" ? (p.moisConcerne?.slice(0, 7) ?? "?") : (p.moisConcerne?.slice(0, 4) ?? "?");
+    obtenusParCle.set(cle(p.compteNumero, type, periode), p.montant);
+  }
+  const attendusParCle = new Map<string, number>();
+  for (const r of paiementsRef) attendusParCle.set(cle(r.numero, r.type, r.periode), r.montantCentimes);
 
-    if (c.statut === "Actif") {
-      if (resultat.statut === "a_jour" || resultat.statut === "a_jour_avance") aJour++;
-      if (resultat.statut === "retard") {
-        enRetard++;
-        const niveau = niveauRelance(c, resultat.moisRetard, resteAdh, PARAMS.seuils);
-        if (niveau >= 1 && niveau <= 4) parNiveau[niveau as 1 | 2 | 3 | 4]++;
-        retards.push({ numero: c.numero, mois: resultat.moisRetard, montant: resultat.moisRetard * tarif });
-      }
-      if (resultat.statut === "adhesion_a_regler") {
-        const niveau = niveauRelance(c, 0, resteAdh, PARAMS.seuils);
-        if (niveau >= 1 && niveau <= 4) parNiveau[niveau as 1 | 2 | 3 | 4]++;
-      }
-    } else {
-      const solde = resteTotal(0, resteAdh); // cotisation déjà clôturée : seul le reste d'adhésion compte ici
-      if (solde > 0) comptesClosAvecSolde.push({ numero: c.numero, solde });
-      const tp = tropPercu(c, mesPaiements);
-      if (tp > 0) tropPercus.push({ numero: c.numero, montant: tp });
+  const paiementsManquants: RapportReconciliation["paiementsManquants"] = [];
+  const paiementsMontantDifferent: RapportReconciliation["paiementsMontantDifferent"] = [];
+  for (const [k, montantAttendu] of attendusParCle) {
+    const [numero, type, periode] = k.split("|");
+    const montantObtenu = obtenusParCle.get(k);
+    if (montantObtenu === undefined) {
+      paiementsManquants.push({ numero: Number(numero), type: type!, periode: periode!, montantCentimes: montantAttendu });
+    } else if (montantObtenu !== montantAttendu) {
+      paiementsMontantDifferent.push({ numero: Number(numero), type: type!, periode: periode!, obtenu: montantObtenu, attendu: montantAttendu });
+    }
+  }
+  const paiementsEnTrop: RapportReconciliation["paiementsEnTrop"] = [];
+  for (const [k, montantObtenu] of obtenusParCle) {
+    if (!attendusParCle.has(k)) {
+      const [numero, type, periode] = k.split("|");
+      paiementsEnTrop.push({ numero: Number(numero), type: type!, periode: periode!, montantCentimes: montantObtenu });
     }
   }
 
-  // Reste à recouvrer recalculé proprement (cotisation + adhésion, comptes actifs).
-  resteRecouvrable = 0;
-  for (const c of comptes) {
-    if (c.statut !== "Actif") continue;
-    const mesPaiements = paiementsParCompte.get(c.numero) ?? [];
-    const tarif = tarifDuCompte(c, PARAMS);
-    const resultat = statutPaiementCompte(c, mesPaiements, PARAMS, moisRef);
-    const resteCot = resultat.statut === "retard" ? resultat.moisRetard * tarif : 0;
-    const resteAdh = resteAdhesion(c.fraisAdhesionDus, adhesionPayee(mesPaiements, c.numero));
-    resteRecouvrable += resteCot + resteAdh;
-  }
-
-  retards.sort((a, b) => b.mois - a.mois || b.montant - a.montant);
-
-  let encaissementsCotisation2026 = 0;
-  let encaissementsAdhesion2026 = 0;
-  for (const p of paiements) {
-    if (!p.moisConcerne?.startsWith("2026")) continue;
-    if (p.type === "Cotisation") encaissementsCotisation2026 += p.montant;
-    if (p.type === "Adhesion") encaissementsAdhesion2026 += p.montant;
-  }
-
-  const personnesDecedees = personnes.filter((p) => p.dateDeces).length;
-  const comptesActifsSet = new Set(comptes.filter((c) => c.statut === "Actif").map((c) => c.numero));
-  const personnesActives = personnes.filter((p) => !p.dateDeces && comptesActifsSet.has(p.compteNumero)).length;
-
-  console.log("=== Comptes ===");
-  ligne("Comptes actifs", comptesActifsSet.size, 75);
-  ligne("À jour", aJour, 50);
-  ligne("En retard", enRetard, 25);
-  ligne("Retard niveau 1", parNiveau[1], 13);
-  ligne("Retard niveau 2", parNiveau[2], 10);
-  ligne("Retard niveau 3", parNiveau[3], 0);
-  ligne("Retard niveau 4", parNiveau[4], 2);
-  ligne("Reste à recouvrer (centimes)", resteRecouvrable, 77000);
-
-  console.log("\n=== Plus gros retards ===");
-  console.log(retards.slice(0, 5));
-
-  console.log("\n=== Encaissements 2026 ===");
-  ligne("Cotisations 2026 (centimes)", encaissementsCotisation2026, 738000);
-  ligne("Adhésions 2026 (centimes)", encaissementsAdhesion2026, 140000);
-
-  console.log("\n=== Comptes clos avec solde ===");
-  console.log(comptesClosAvecSolde);
-
-  console.log("\n=== Trop-perçus ===");
-  console.log(tropPercus);
-
-  console.log("\n=== Personnes ===");
-  console.log(`Personnes actives (compte Actif, vivantes) : ${personnesActives} (indicatif section 8 : 204)`);
-  ligne("Personnes décédées", personnesDecedees, 3);
+  return {
+    nbComptesObtenu: comptes.length,
+    nbComptesAttendu: parcoursRef.size,
+    comptesManquants,
+    comptesEnTrop,
+    ecartsParcours,
+    paiementsManquants,
+    paiementsEnTrop,
+    paiementsMontantDifferent,
+    totalAdhesionsObtenu: paiements.filter((p) => p.type === "Adhesion").reduce((s, p) => s + p.montant, 0),
+    totalCotisationsObtenu: paiements.filter((p) => p.type === "Cotisation").reduce((s, p) => s + p.montant, 0),
+  };
 }
