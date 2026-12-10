@@ -1,0 +1,2 @@
+ALTER TABLE `parametres_association` ADD `plafond_declarations_par_jour` integer DEFAULT 3 NOT NULL;--> statement-breakpoint
+ALTER TABLE `parametres_association` ADD `delai_alerte_declaration_jours` integer DEFAULT 3 NOT NULL;

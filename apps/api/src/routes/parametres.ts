@@ -26,6 +26,9 @@ const CHAMPS_MODIFIABLES = [
   "tarifFamille",
   "tarifIndividuel",
   "fraisAdhesionStandard",
+  "fraisAdhesionSenior",
+  "ageSeniorMin",
+  "ageSeniorMax",
   "jourLimite",
   "debutSuivi",
   "ageLimiteFamille",
@@ -42,6 +45,8 @@ const CHAMPS_MODIFIABLES = [
   "signatureTresorier",
   "validationAutoReleveActive",
   "seuilValidationAutoReleve",
+  "plafondDeclarationsParJour",
+  "delaiAlerteDeclarationJours",
 ] as const;
 
 parametres.put("/", async (c) => {

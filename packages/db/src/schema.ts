@@ -57,6 +57,12 @@ export const parametresAssociation = sqliteTable("parametres_association", {
   tarifFamille: integer("tarif_famille").notNull().default(1000),
   tarifIndividuel: integer("tarif_individuel").notNull().default(1000),
   fraisAdhesionStandard: integer("frais_adhesion_standard").notNull().default(12000),
+  // Droits d'entrée "senior" (mise à jour 2026) : une personne seule âgée de
+  // ageSeniorMin à ageSeniorMax ans inclus, à son adhésion, doit régler ce
+  // montant au lieu du frais d'adhésion standard (section Nouveau compte).
+  fraisAdhesionSenior: integer("frais_adhesion_senior").notNull().default(80000),
+  ageSeniorMin: integer("age_senior_min").notNull().default(65),
+  ageSeniorMax: integer("age_senior_max").notNull().default(74),
   jourLimite: integer("jour_limite").notNull().default(10),
   debutSuivi: text("debut_suivi").notNull().default("2024-01-01"),
   ageLimiteFamille: integer("age_limite_famille").notNull().default(65),
@@ -76,6 +82,11 @@ export const parametresAssociation = sqliteTable("parametres_association", {
   // pas explicitement depuis l'écran Paramètres.
   validationAutoReleveActive: integer("validation_auto_releve_active", { mode: "boolean" }).notNull().default(false),
   seuilValidationAutoReleve: integer("seuil_validation_auto_releve").notNull().default(90),
+  // Déclaration de paiement par le membre (section 5.6 bis) : garde-fous.
+  // Le plafond compte des MOIS déclarés (pas des soumissions) : 36 permet de
+  // payer jusqu'à 3 ans d'avance en une fois sans bloquer un usage légitime.
+  plafondDeclarationsParJour: integer("plafond_declarations_par_jour").notNull().default(36),
+  delaiAlerteDeclarationJours: integer("delai_alerte_declaration_jours").notNull().default(3),
   modifieLe: text("modifie_le").notNull(),
   modifiePar: integer("modifie_par").references(() => utilisateurs.id),
 });
@@ -134,6 +145,24 @@ export const comptes = sqliteTable(
     debutCotisation: text("debut_cotisation").notNull(),
     finCotisation: text("fin_cotisation"),
     fraisAdhesionDus: integer("frais_adhesion_dus").notNull().default(12000),
+    // Import historique 2017-2027 (v2) : un N° provisoire (100001-100027) identifie
+    // un compte retrouvé dans les cotisations mais sans N° adhérent réel connu.
+    // `numero` reste la clé primaire référencée partout (FK en onUpdate cascade,
+    // voir plus bas) : le renuméroter plus tard propage automatiquement, sans
+    // avoir besoin d'un id technique séparé.
+    numeroProvisoire: integer("numero_provisoire", { mode: "boolean" }).notNull().default(false),
+    // `debutCotisation` sert de date d'adhésion. Quand elle n'est ni une date
+    // explicite (note "Adhésion ...") ni la DATE ENTRÉE du listing mais déduite
+    // du premier paiement trouvé, ce indicateur le signale (section 5.1 du
+    // prompt d'import v2).
+    dateAdhesionDeduite: integer("date_adhesion_deduite", { mode: "boolean" }).notNull().default(false),
+    // DATE ENTRÉE du classeur LISTING, conservée à part : diverge souvent de la
+    // date d'adhésion réelle (ex. fondateurs enregistrés en 12/2017 mais payant
+    // dès 10/2017) — jamais utilisée pour corriger `debutCotisation`.
+    dateEntreeRegistre: text("date_entree_registre"),
+    // Origine du compte, pour distinguer un import historique d'une création
+    // manuelle depuis l'application (nul pour cette dernière).
+    source: text("source"),
     // Dernier niveau de relance notifié (résumé quotidien, jalon M8) : permet de
     // détecter un passage à un niveau supérieur sans notifier à chaque exécution.
     dernierNiveauNotifie: integer("dernier_niveau_notifie").notNull().default(0),
@@ -160,7 +189,7 @@ export const personnes = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     role: text("role", { enum: ["Titulaire", "Personne à charge"] }).notNull(),
     sexe: text("sexe"),
     nom: text("nom").notNull(),
@@ -214,12 +243,12 @@ export const paiements = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     datePaiement: text("date_paiement"),
     type: text("type", { enum: ["Cotisation", "Adhesion", "Autre"] }).notNull(),
     moisConcerne: text("mois_concerne"),
     montant: integer("montant").notNull(),
-    mode: text("mode", { enum: ["Especes", "Virement", "Wero", "Cheque", "Carte", "Autre"] }).notNull(),
+    mode: text("mode", { enum: ["Especes", "Virement", "Wero", "Cheque", "Carte", "Autre", "Inconnu"] }).notNull(),
     note: text("note"),
     origine: text("origine", {
       enum: ["saisie", "import", "en_ligne", "releve_bancaire", "declare_membre"],
@@ -230,6 +259,15 @@ export const paiements = sqliteTable(
       .notNull()
       .default("valide"),
     motifAnnulation: text("motif_annulation"),
+    // Distingue, pour un paiement annulé, si l'argent n'a en réalité jamais été
+    // reçu (erreur de saisie, doublon, déclaration validée par erreur...) ou
+    // s'il a bien été reçu puis rendu à l'adhérent — l'appli ne gère aucun
+    // virement sortant, `dateRemboursement` n'est qu'une trace informative.
+    typeAnnulation: text("type_annulation", { enum: ["ErreurSaisie", "Rembourse"] }),
+    dateRemboursement: text("date_remboursement"),
+    // Paiement d'avance sur une période future (ex. feuille 2027 payée en 2026) :
+    // reste un paiement "validé" normal, ce drapeau est uniquement informatif.
+    anticipe: integer("anticipe", { mode: "boolean" }).notNull().default(false),
     saisiPar: integer("saisi_par").references(() => utilisateurs.id),
     validePar: integer("valide_par").references(() => utilisateurs.id),
     remiseId: integer("remise_id").references(() => remisesBanque.id),
@@ -243,6 +281,63 @@ export const paiements = sqliteTable(
     index("idx_paiements_mois").on(t.moisConcerne),
     index("idx_paiements_statut").on(t.statut),
     index("idx_paiements_remise").on(t.remiseId),
+  ]
+);
+
+/**
+ * Historique d'événements par compte (import historique 2017-2027, v2) :
+ * adhésion, abandon, exclusion, décès, changement de formule, changement de
+ * titulaire, ré-adhésion probable... Chaque ligne garde une référence à sa
+ * source (feuille/cellule Excel) quand elle vient de l'import. Ne remplace pas
+ * `journal_audit` (actions utilisateur) : ceci est la chronologie métier du
+ * compte lui-même.
+ */
+export const historiqueCompte = sqliteTable(
+  "historique_compte",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
+    typeEvenement: text("type_evenement", {
+      enum: [
+        "Adhesion",
+        "Abandon",
+        "Exclusion",
+        "Deces",
+        "ChangementFormule",
+        "ChangementTitulaire",
+        "ReadhesionProbable",
+        "Note",
+      ],
+    }).notNull(),
+    date: text("date"),
+    description: text("description").notNull(),
+    source: text("source"),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_historique_compte_compte").on(t.compteNumero)]
+);
+
+/**
+ * Mois marqués `X` dans les feuilles de cotisation (import historique
+ * 2017-2027, v2) : mois où le compte est resté sur la feuille sans payer,
+ * conservé à titre informatif — ne crée jamais de dette (l'app calcule le
+ * retard uniquement sur les mois dus depuis `debutCotisation`/`finCotisation`).
+ */
+export const moisNonRegles = sqliteTable(
+  "mois_non_regles",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
+    periode: text("periode").notNull(),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [
+    index("idx_mois_non_regles_compte").on(t.compteNumero),
+    unique("uq_mois_non_regles_compte_periode").on(t.compteNumero, t.periode),
   ]
 );
 
@@ -298,7 +393,7 @@ export const assembleesPresences = sqliteTable(
       .notNull()
       .references(() => assemblees.id),
     nom: text("nom").notNull(),
-    compteNumero: integer("compte_numero").references(() => comptes.numero),
+    compteNumero: integer("compte_numero").references(() => comptes.numero, { onUpdate: "cascade" }),
     creeLe: text("cree_le").notNull(),
   },
   (t) => [index("idx_assemblees_presences_assemblee").on(t.assembleeId)]
@@ -331,7 +426,7 @@ export const cagnottesContributions = sqliteTable(
       .notNull()
       .references(() => cagnottes.id),
     nom: text("nom").notNull(),
-    compteNumero: integer("compte_numero").references(() => comptes.numero),
+    compteNumero: integer("compte_numero").references(() => comptes.numero, { onUpdate: "cascade" }),
     montant: integer("montant").notNull(),
     mode: text("mode", { enum: ["Especes", "Virement", "Wero", "Cheque", "Carte", "Autre"] }).notNull(),
     creeLe: text("cree_le").notNull(),
@@ -354,7 +449,7 @@ export const dossiersDeces = sqliteTable(
       .references(() => personnes.id),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     statut: text("statut", { enum: ["Ouvert", "En cours", "Clôturé"] }).notNull().default("Ouvert"),
     obseques: text("obseques"),
     creePar: integer("cree_par").references(() => utilisateurs.id),
@@ -390,7 +485,7 @@ export const codesConnexionMembre = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     jetonHache: text("jeton_hache").notNull(),
     expireLe: text("expire_le").notNull(),
     utilise: integer("utilise", { mode: "boolean" }).notNull().default(false),
@@ -405,7 +500,7 @@ export const sessionsMembre = sqliteTable(
     id: text("id").primaryKey(),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     expireLe: text("expire_le").notNull(),
     creeLe: text("cree_le").notNull(),
   },
@@ -426,7 +521,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees"],
     }).notNull(),
     titre: text("titre").notNull(),
     message: text("message"),
@@ -446,7 +541,7 @@ export const preferencesNotification = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees"],
     }).notNull(),
     dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
     push: integer("push", { mode: "boolean" }).notNull().default(false),
@@ -474,7 +569,7 @@ export const recus = sqliteTable(
       .references(() => paiements.id),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     recuOrigineId: integer("recu_origine_id").references((): AnySQLiteColumn => recus.id),
     montant: integer("montant").notNull(),
     periodeLibelle: text("periode_libelle"),
@@ -503,12 +598,13 @@ export const demandesPersonnes = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     nom: text("nom").notNull(),
     prenom: text("prenom").notNull(),
     sexe: text("sexe"),
     dateNaissance: text("date_naissance"),
     pays: text("pays"),
+    lienParente: text("lien_parente", { enum: ["Enfant", "Conjoint", "Parent", "Autre"] }),
     documentCheminR2: text("document_chemin_r2"),
     documentNomOriginal: text("document_nom_original"),
     statut: text("statut", { enum: ["EnAttente", "Validee", "Refusee"] }).notNull().default("EnAttente"),
@@ -521,6 +617,29 @@ export const demandesPersonnes = sqliteTable(
   (t) => [index("idx_demandes_personnes_compte").on(t.compteNumero)]
 );
 
+/**
+ * Demande de modification des coordonnées par l'adhérent (section 5.6) :
+ * soumise à validation du trésorier/administrateur avant d'être appliquée au
+ * compte — jamais une mise à jour directe depuis l'espace adhérent.
+ */
+export const demandesCoordonnees = sqliteTable(
+  "demandes_coordonnees",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
+    telephone: text("telephone"),
+    email: text("email"),
+    statut: text("statut", { enum: ["EnAttente", "Validee", "Refusee"] }).notNull().default("EnAttente"),
+    motifRefus: text("motif_refus"),
+    creeLe: text("cree_le").notNull(),
+    traiteLe: text("traite_le"),
+    traiteParUtilisateurId: integer("traite_par_utilisateur_id").references(() => utilisateurs.id),
+  },
+  (t) => [index("idx_demandes_coordonnees_compte").on(t.compteNumero)]
+);
+
 /** Journal des relances (section 5.2) : une ligne par relance manuelle consignée. */
 export const relances = sqliteTable(
   "relances",
@@ -529,7 +648,7 @@ export const relances = sqliteTable(
     date: text("date").notNull(),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     niveau: integer("niveau").notNull(),
     canal: text("canal", { enum: ["WhatsApp", "E-mail", "SMS", "Telephone"] }).notNull(),
     message: text("message").notNull(),
@@ -576,7 +695,7 @@ export const annoncesDestinataires = sqliteTable(
       .references(() => annonces.id),
     compteNumero: integer("compte_numero")
       .notNull()
-      .references(() => comptes.numero),
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
     canal: text("canal", { enum: ["Email", "DansApp"] }).notNull(),
     statut: text("statut", { enum: ["Envoye", "Echec"] }).notNull().default("Envoye"),
     lu: integer("lu", { mode: "boolean" }).notNull().default(false),
@@ -623,7 +742,7 @@ export const relevesLignes = sqliteTable(
     statut: text("statut", { enum: ["NonRapprochee", "Rapprochee", "HorsPerimetre", "Ignoree"] })
       .notNull()
       .default("NonRapprochee"),
-    compteSuggereNumero: integer("compte_suggere_numero").references(() => comptes.numero),
+    compteSuggereNumero: integer("compte_suggere_numero").references(() => comptes.numero, { onUpdate: "cascade" }),
     scoreSuggestion: integer("score_suggestion").notNull().default(0),
     creeLe: text("cree_le").notNull(),
   },

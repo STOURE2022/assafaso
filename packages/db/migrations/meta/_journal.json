@@ -127,6 +127,55 @@
       "when": 1796750326240,
       "tag": "0017_lowly_mephisto",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796768148187,
+      "tag": "0018_fat_wrecking_crew",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796846307041,
+      "tag": "0019_fast_radioactive_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796910111959,
+      "tag": "0020_perpetual_vengeance",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796913186415,
+      "tag": "0021_furry_proteus",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796914549793,
+      "tag": "0022_brainy_smasher",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796916787022,
+      "tag": "0023_hesitant_zarda",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796920594818,
+      "tag": "0024_windy_sentinels",
+      "breakpoints": true
     }
   ]
 }

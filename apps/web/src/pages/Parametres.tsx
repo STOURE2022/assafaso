@@ -13,9 +13,14 @@ interface ParametresAssociation {
   tarifFamille: number;
   tarifIndividuel: number;
   fraisAdhesionStandard: number;
+  fraisAdhesionSenior: number;
+  ageSeniorMin: number;
+  ageSeniorMax: number;
   jourLimite: number;
   debutSuivi: string;
   ageLimiteFamille: number;
+  plafondDeclarationsParJour: number;
+  delaiAlerteDeclarationJours: number;
   delaiMinRelanceJours: number;
   seuilNiveau1: number;
   seuilNiveau2: number;
@@ -125,12 +130,20 @@ export function Parametres() {
           <dd className="font-semibold m-0">{euros(donnees.tarifIndividuel)}</dd>
           <dt className="text-[var(--color-text-muted)]">Frais d'adhésion standard</dt>
           <dd className="font-semibold m-0">{euros(donnees.fraisAdhesionStandard)}</dd>
+          <dt className="text-[var(--color-text-muted)]">Droits d'entrée senior (personne seule)</dt>
+          <dd className="font-semibold m-0">
+            {euros(donnees.fraisAdhesionSenior)} — {donnees.ageSeniorMin} à {donnees.ageSeniorMax} ans inclus
+          </dd>
           <dt className="text-[var(--color-text-muted)]">Jour limite de paiement</dt>
           <dd className="font-semibold m-0">Le {donnees.jourLimite} du mois</dd>
           <dt className="text-[var(--color-text-muted)]">Début du suivi</dt>
           <dd className="font-semibold m-0">{donnees.debutSuivi}</dd>
           <dt className="text-[var(--color-text-muted)]">Âge limite formule Famille</dt>
           <dd className="font-semibold m-0">{donnees.ageLimiteFamille} ans</dd>
+          <dt className="text-[var(--color-text-muted)]">Déclarations de paiement — plafond/jour</dt>
+          <dd className="font-semibold m-0">{donnees.plafondDeclarationsParJour}</dd>
+          <dt className="text-[var(--color-text-muted)]">Déclarations non traitées — alerte après</dt>
+          <dd className="font-semibold m-0">{donnees.delaiAlerteDeclarationJours} jour(s)</dd>
         </dl>
       </section>
 

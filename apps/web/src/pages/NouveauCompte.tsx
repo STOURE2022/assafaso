@@ -12,6 +12,8 @@ export function NouveauCompte() {
     prenomsPayeur: "",
     formule: "Individuel",
     debutCotisation: new Date().toISOString().slice(0, 7),
+    dateNaissanceTitulaire: "",
+    fraisAdhesion: "",
     telephone: "",
     email: "",
   });
@@ -25,7 +27,13 @@ export function NouveauCompte() {
     try {
       await api("/comptes", {
         method: "POST",
-        body: JSON.stringify({ ...valeurs, numero: Number(valeurs.numero), debutCotisation: `${valeurs.debutCotisation}-01` }),
+        body: JSON.stringify({
+          ...valeurs,
+          numero: Number(valeurs.numero),
+          debutCotisation: `${valeurs.debutCotisation}-01`,
+          dateNaissanceTitulaire: valeurs.dateNaissanceTitulaire || null,
+          fraisAdhesionDus: valeurs.fraisAdhesion.trim() ? Math.round(Number(valeurs.fraisAdhesion.replace(",", ".")) * 100) : undefined,
+        }),
       });
       navigate(`/comptes/${valeurs.numero}`);
     } catch (e) {
@@ -85,6 +93,22 @@ export function NouveauCompte() {
           required
           value={valeurs.debutCotisation}
           onChange={(e) => setValeurs((v) => ({ ...v, debutCotisation: e.target.value }))}
+        />
+        {valeurs.formule === "Individuel" && (
+          <Input
+            label="Date de naissance du titulaire (optionnel — droits d'entrée senior 65-74 ans)"
+            type="date"
+            value={valeurs.dateNaissanceTitulaire}
+            onChange={(e) => setValeurs((v) => ({ ...v, dateNaissanceTitulaire: e.target.value }))}
+          />
+        )}
+        <Input
+          label="Frais d'adhésion dus (optionnel — calculé automatiquement selon la formule et l'âge sinon)"
+          type="number"
+          step="0.01"
+          min="0"
+          value={valeurs.fraisAdhesion}
+          onChange={(e) => setValeurs((v) => ({ ...v, fraisAdhesion: e.target.value }))}
         />
         <Input label="Téléphone" value={valeurs.telephone} onChange={(e) => setValeurs((v) => ({ ...v, telephone: e.target.value }))} />
         <Input label="E-mail" type="email" value={valeurs.email} onChange={(e) => setValeurs((v) => ({ ...v, email: e.target.value }))} />
