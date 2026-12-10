@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { comptes as comptesTable, createDb, personnes as personnesTable } from "@asofaso/db";
 import { eq } from "drizzle-orm";
-import { dateFinSursis, joursAvantLimite, dateLimiteEligibilite } from "@asofaso/core";
+import { ageAnnees, dateFinSursis, joursAvantLimite, dateLimiteEligibilite, niveauAlerteDuJour, type NiveauAlerteEligibilite } from "@asofaso/core";
 import { exigerRole } from "../middleware/roles";
 import { consignerAudit } from "../lib/audit";
 import type { Env, Variables } from "../types";
@@ -36,6 +36,31 @@ dependantsRouter.get("/a-traiter", async (c) => {
     .innerJoin(comptesTable, eq(personnesTable.compteNumero, comptesTable.numero))
     .where(eq(personnesTable.role, "Personne à charge"));
 
+  // Rattrape les champs stockés (dernière alerte, statut) pour les personnes
+  // dont l'âge réel a déjà dépassé un seuil non encore reflété — ex. la tâche
+  // planifiée quotidienne n'a pas encore tourné (import récent, jalon pas
+  // encore déployé, exécution manquée) : sans ça, un enfant ayant déjà dépassé
+  // 21 ans resterait invisible ici tant que le cron ne serait pas passé.
+  // Ne notifie jamais ici (silencieux) : l'envoi des alertes reste le rôle de
+  // verifierEligibiliteDependants (résumé quotidien / déclenchement manuel).
+  const ORDRE_ALERTE: NiveauAlerteEligibilite[] = ["Aucune", "Alerte6Mois", "Alerte3Mois", "NonEligible"];
+  for (const l of lignes) {
+    if (l.lienParente !== "Enfant" || !l.dateNaissance) continue;
+    if (l.statutEligibiliteDependant === "Regularisee" || l.statutEligibiliteDependant === "Exclue") continue;
+
+    const niveauVecu = niveauAlerteDuJour(l.dateNaissance, maintenant);
+    const dejaNotifie = l.derniereAlerteEligibilite as NiveauAlerteEligibilite;
+    if (ORDRE_ALERTE.indexOf(niveauVecu) <= ORDRE_ALERTE.indexOf(dejaNotifie)) continue;
+
+    const maj: { derniereAlerteEligibilite: NiveauAlerteEligibilite; statutEligibiliteDependant?: "NonEligible" } = {
+      derniereAlerteEligibilite: niveauVecu,
+    };
+    if (niveauVecu === "NonEligible" && l.statutEligibiliteDependant === "Eligible") maj.statutEligibiliteDependant = "NonEligible";
+    await db.update(personnesTable).set(maj).where(eq(personnesTable.id, l.id));
+    l.derniereAlerteEligibilite = niveauVecu;
+    if (maj.statutEligibiliteDependant) l.statutEligibiliteDependant = maj.statutEligibiliteDependant;
+  }
+
   const maintenantIso = maintenant.toISOString().slice(0, 10);
   const resultats = lignes
     // Seuls les enfants sont concernés (voir lib/notifications.ts) ; un conjoint ou
@@ -57,7 +82,33 @@ dependantsRouter.get("/a-traiter", async (c) => {
     }))
     .sort((a, b) => a.joursAvantLimite - b.joursAvantLimite);
 
-  return c.json({ resultats });
+  // La plupart des personnes importées n'ont pas de lien de parenté renseigné
+  // (le classeur source ne distinguait pas conjoint/enfant) : la règle des 21
+  // ans ne peut donc pas s'appliquer sur ces fiches, même si l'âge réel est
+  // déjà dépassé. Liste séparée pour aider le personnel à les reclasser
+  // (depuis la fiche compte) plutôt que de les faire disparaître en silence.
+  // Bornée à 20-22 ans : au-delà, ce sont quasi certainement des conjoints/
+  // parents (la règle des 21 ans ne vise que les enfants) — pas la peine de
+  // noyer la liste avec des personnes manifestement hors sujet.
+  const aClassifier = lignes
+    .filter((l) => {
+      if (l.lienParente || !l.dateNaissance) return false;
+      const age = ageAnnees(l.dateNaissance, maintenant);
+      return age >= 20 && age <= 22;
+    })
+    .map((l) => ({
+      id: l.id,
+      nom: l.nom,
+      prenom: l.prenom,
+      dateNaissance: l.dateNaissance,
+      compteNumero: l.compteNumero,
+      nomPayeur: l.nomPayeur,
+      prenomsPayeur: l.prenomsPayeur,
+      ageAnsRevolus: ageAnnees(l.dateNaissance!, maintenant),
+    }))
+    .sort((a, b) => b.ageAnsRevolus - a.ageAnsRevolus);
+
+  return c.json({ resultats, aClassifier });
 });
 
 async function chargerPersonne(db: ReturnType<typeof createDb>, id: number) {

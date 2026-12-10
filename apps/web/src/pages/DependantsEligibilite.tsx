@@ -35,17 +35,32 @@ function badgeEtat(l: LigneDependant): { texte: string; statut: "succes" | "atte
   return { texte: `21 ans dans ${l.joursAvantLimite} jour(s)`, statut: "neutre" };
 }
 
+interface LigneAClassifier {
+  id: number;
+  nom: string;
+  prenom: string;
+  dateNaissance: string;
+  compteNumero: number;
+  nomPayeur: string;
+  prenomsPayeur: string;
+  ageAnsRevolus: number;
+}
+
 export function DependantsEligibilite({ utilisateur }: { utilisateur: Utilisateur }) {
   const peutDecider = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
   const [resultats, setResultats] = useState<LigneDependant[] | null>(null);
+  const [aClassifier, setAClassifier] = useState<LigneAClassifier[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState<number | null>(null);
   const [motifExclusion, setMotifExclusion] = useState<Record<number, string>>({});
   const [exclusionOuverte, setExclusionOuverte] = useState<number | null>(null);
 
   function charger() {
-    api<{ resultats: LigneDependant[] }>("/dependants/a-traiter")
-      .then((d) => setResultats(d.resultats))
+    api<{ resultats: LigneDependant[]; aClassifier: LigneAClassifier[] }>("/dependants/a-traiter")
+      .then((d) => {
+        setResultats(d.resultats);
+        setAClassifier(d.aClassifier);
+      })
       .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
   }
 
@@ -194,6 +209,45 @@ export function DependantsEligibilite({ utilisateur }: { utilisateur: Utilisateu
         )}
         {!resultats && !erreur && <div className="text-sm text-[var(--color-text-muted)] text-center py-6">Chargement…</div>}
       </div>
+
+      {aClassifier.length > 0 && (
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-x-auto">
+          <div className="px-5 pt-4">
+            <h2 className="text-base font-extrabold m-0">À reclasser ({aClassifier.length})</h2>
+            <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-[620px]">
+              Personnes à charge de 20 à 22 ans sans lien de parenté renseigné (conjoint, enfant, parent...) — la
+              règle des 21 ans ne s'applique qu'aux enfants, impossible de le savoir tant qu'elles ne sont pas
+              reclassées depuis leur fiche compte.
+            </p>
+          </div>
+          <table className="w-full border-collapse text-sm mt-3">
+            <thead>
+              <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
+                <th className="py-2 px-3 border-b border-[var(--color-border)]">Personne</th>
+                <th className="py-2 px-3 border-b border-[var(--color-border)]">Âge</th>
+                <th className="py-2 px-3 border-b border-[var(--color-border)]">Compte</th>
+              </tr>
+            </thead>
+            <tbody>
+              {aClassifier.map((l) => (
+                <tr key={l.id}>
+                  <td className="py-2.5 px-3 border-b border-[var(--color-border)] font-semibold">
+                    {l.prenom} {l.nom}
+                  </td>
+                  <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
+                    {l.ageAnsRevolus} ans
+                  </td>
+                  <td className="py-2.5 px-3 border-b border-[var(--color-border)]">
+                    <Link to={`/comptes/${l.compteNumero}`} className="text-[var(--color-primary)] no-underline">
+                      N° {l.compteNumero} — {l.nomPayeur} {l.prenomsPayeur}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
