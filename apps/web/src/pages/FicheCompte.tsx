@@ -150,6 +150,9 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
   const [nomIdentite, setNomIdentite] = useState("");
   const [prenomsIdentite, setPrenomsIdentite] = useState("");
   const [identiteActionEnCours, setIdentiteActionEnCours] = useState(false);
+  const [editionFraisAdhesion, setEditionFraisAdhesion] = useState(false);
+  const [fraisAdhesionSaisie, setFraisAdhesionSaisie] = useState("");
+  const [fraisAdhesionActionEnCours, setFraisAdhesionActionEnCours] = useState(false);
   const [renumerotationOuverte, setRenumerotationOuverte] = useState(false);
   const [nouveauNumero, setNouveauNumero] = useState("");
   const [renumerotationActionEnCours, setRenumerotationActionEnCours] = useState(false);
@@ -234,6 +237,25 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
       setErreur(e instanceof ApiError ? e.message : "Erreur lors de la modification.");
     } finally {
       setIdentiteActionEnCours(false);
+    }
+  }
+
+  async function enregistrerFraisAdhesion() {
+    const valeur = Number(fraisAdhesionSaisie.replace(",", "."));
+    if (!Number.isFinite(valeur) || valeur < 0) return;
+    setFraisAdhesionActionEnCours(true);
+    try {
+      await api(`/comptes/${numero}`, { method: "PUT", body: JSON.stringify({ fraisAdhesionDus: Math.round(valeur * 100) }) });
+      // Un simple merge ne suffit pas : `detail` (reste, statut, niveau de
+      // relance...) est recalculé côté serveur à partir de fraisAdhesionDus,
+      // il faut donc recharger la fiche en entier pour qu'il reste cohérent.
+      const fraiches = await api<FicheCompteData>(`/comptes/${numero}`);
+      setDonnees(fraiches);
+      setEditionFraisAdhesion(false);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de la modification.");
+    } finally {
+      setFraisAdhesionActionEnCours(false);
     }
   }
 
@@ -503,6 +525,51 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
           <div className="text-xs font-semibold text-[var(--color-text-muted)]">Niveau de relance (actuel)</div>
           <div className="text-xl font-extrabold mt-1">{donnees.detail.niveau}</div>
         </div>
+      </div>
+
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4">
+        <div className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">Frais d'adhésion</div>
+        {!editionFraisAdhesion ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xl font-extrabold">{euros(donnees.fraisAdhesionDus)}</span>
+            <span className="text-sm text-[var(--color-text-muted)]">
+              dû — {euros(donnees.detail.adhesionPayee)} payé, reste {euros(donnees.detail.resteAdhesion)}
+            </span>
+            {peutEcrire && (
+              <button
+                onClick={() => {
+                  setFraisAdhesionSaisie(String(donnees.fraisAdhesionDus / 100).replace(".", ","));
+                  setEditionFraisAdhesion(true);
+                }}
+                className="text-xs font-bold text-[var(--color-primary)] bg-transparent border-none cursor-pointer"
+              >
+                Modifier
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              value={fraisAdhesionSaisie}
+              onChange={(e) => setFraisAdhesionSaisie(e.target.value)}
+              placeholder="0,00"
+              inputMode="decimal"
+              className="text-sm px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] font-semibold w-[110px]"
+            />
+            <Button
+              onClick={enregistrerFraisAdhesion}
+              disabled={!fraisAdhesionSaisie.trim() || fraisAdhesionActionEnCours}
+            >
+              Confirmer
+            </Button>
+            <button
+              onClick={() => setEditionFraisAdhesion(false)}
+              className="text-xs font-bold text-[var(--color-text-muted)] bg-transparent border-none cursor-pointer"
+            >
+              Annuler
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
