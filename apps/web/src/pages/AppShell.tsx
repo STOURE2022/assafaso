@@ -21,6 +21,7 @@ function cheminDomaine(cle: string): string | null {
   if (cle === "messages_groupes") return "/messages-groupes";
   if (cle === "releves_bancaires") return "/releves-bancaires";
   if (cle === "eligibilite_dependants") return "/eligibilite-dependants";
+  if (cle === "age_limite_famille") return "/age-limite-famille";
   if (cle === "site_dirigeants") return "/site/dirigeants";
   if (cle === "site_contenu") return "/site/contenu";
   if (cle === "site_contacts") return "/site/contacts-whatsapp";

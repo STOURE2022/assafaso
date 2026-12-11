@@ -49,6 +49,21 @@ navCompteursRouter.get("/", async (c) => {
         (p.statutEligibiliteDependant === "SursisAccorde" && !!p.sursisJusquau && p.sursisJusquau < maintenantIso))
   ).length;
 
+  // Même logique que "À traiter" sur /age-limite-famille : titulaire ou
+  // conjoint d'un compte Famille actif avec une alerte en cours.
+  const comptesFamille = await db
+    .select({ numero: comptesTable.numero })
+    .from(comptesTable)
+    .where(and(eq(comptesTable.formule, "Famille"), eq(comptesTable.statut, "Actif")));
+  const comptesFamilleActifs = new Set(comptesFamille.map((c) => c.numero));
+  const personnesCouple = await db.select().from(personnesTable);
+  const ageLimiteFamilleATraiter = personnesCouple.filter(
+    (p) =>
+      comptesFamilleActifs.has(p.compteNumero) &&
+      (p.role === "Titulaire" || p.lienParente === "Conjoint") &&
+      p.derniereAlerteAgeLimiteFamille !== "Aucune"
+  ).length;
+
   // Niveau de relance courant (rafraîchi par le résumé quotidien) : estimation
   // volontairement simple pour un badge de navigation, pas un remplacement du
   // filtre précis (délai minimum depuis la dernière relance) de l'écran Relances.
@@ -62,6 +77,7 @@ navCompteursRouter.get("/", async (c) => {
     dossiers_deces: dossiersActifs.length,
     releves_bancaires: lignesNonRapprochees.length,
     eligibilite_dependants: eligibiliteDecisionRequise,
+    age_limite_famille: ageLimiteFamilleATraiter,
     relances: comptesActifsEnRetard.length,
     paiements: declarationsEnAttente.length,
     site_demandes_adhesion: demandesAdhesionEnAttente.length,

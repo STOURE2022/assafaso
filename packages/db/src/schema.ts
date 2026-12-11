@@ -224,6 +224,16 @@ export const personnes = sqliteTable(
     })
       .notNull()
       .default("Aucune"),
+    // Âge limite famille (règle ajoutée après coup, hors cahier des charges
+    // initial) : même principe que `derniereAlerteEligibilite` ci-dessus,
+    // mais pour la règle des 65 ans (titulaire/conjoint d'un compte Famille,
+    // voir packages/core/src/ageLimiteFamille.ts) — jamais le même champ, les
+    // deux règles ne doivent jamais se mélanger.
+    derniereAlerteAgeLimiteFamille: text("derniere_alerte_age_limite_famille", {
+      enum: ["Aucune", "Alerte6Mois", "Alerte3Mois", "AgeAtteint"],
+    })
+      .notNull()
+      .default("Aucune"),
   },
   (t) => [index("idx_personnes_compte").on(t.compteNumero)]
 );
@@ -524,7 +534,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille"],
     }).notNull(),
     titre: text("titre").notNull(),
     message: text("message"),
@@ -544,7 +554,7 @@ export const preferencesNotification = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille"],
     }).notNull(),
     dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
     push: integer("push", { mode: "boolean" }).notNull().default(false),

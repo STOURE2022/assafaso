@@ -1,0 +1,1 @@
+ALTER TABLE `personnes` ADD `derniere_alerte_age_limite_famille` text DEFAULT 'Aucune' NOT NULL;

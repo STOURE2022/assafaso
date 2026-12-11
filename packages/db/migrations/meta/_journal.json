@@ -204,6 +204,13 @@
       "when": 1797005399601,
       "tag": "0028_ambitious_talisman",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797023010500,
+      "tag": "0029_cultured_epoch",
+      "breakpoints": true
     }
   ]
 }

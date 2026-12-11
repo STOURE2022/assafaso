@@ -27,6 +27,7 @@ import utilisateursRouter from "./routes/utilisateurs";
 import annoncesRouter from "./routes/annonces";
 import relevesRouter from "./routes/releves";
 import dependantsRouter from "./routes/dependants";
+import ageLimiteFamilleRouter from "./routes/ageLimiteFamille";
 import navCompteursRouter from "./routes/navCompteurs";
 import dirigeantsRouter from "./routes/dirigeants";
 import missionsRouter from "./routes/missions";
@@ -87,6 +88,7 @@ app.route("/api/utilisateurs", utilisateursRouter);
 app.route("/api/annonces", annoncesRouter);
 app.route("/api/releves", relevesRouter);
 app.route("/api/dependants", dependantsRouter);
+app.route("/api/age-limite-famille", ageLimiteFamilleRouter);
 app.route("/api/nav-compteurs", navCompteursRouter);
 
 // Site vitrine public ASOFASO (refonte site.md) : lecture publique du contenu,

@@ -6,6 +6,7 @@ export interface NavCompteurs {
   dossiers_deces: number;
   releves_bancaires: number;
   eligibilite_dependants: number;
+  age_limite_famille: number;
   relances: number;
   paiements: number;
   site_demandes_adhesion: number;

@@ -39,6 +39,7 @@ import { DetailAnnonce } from "./pages/DetailAnnonce";
 import { RelevesBancaires } from "./pages/RelevesBancaires";
 import { DetailReleve } from "./pages/DetailReleve";
 import { DependantsEligibilite } from "./pages/DependantsEligibilite";
+import { AgeLimiteFamille } from "./pages/AgeLimiteFamille";
 import { Dirigeants } from "./pages/site/Dirigeants";
 import { Contenu } from "./pages/site/Contenu";
 import { ContactsWhatsapp } from "./pages/site/ContactsWhatsapp";
@@ -245,6 +246,16 @@ export function App() {
             element={
               ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule"].includes(utilisateur.role) ? (
                 <DependantsEligibilite utilisateur={utilisateur} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="age-limite-famille"
+            element={
+              ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule"].includes(utilisateur.role) ? (
+                <AgeLimiteFamille utilisateur={utilisateur} />
               ) : (
                 <Navigate to="/" replace />
               )

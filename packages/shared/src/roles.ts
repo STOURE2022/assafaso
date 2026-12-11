@@ -39,6 +39,11 @@ export const DOMAINES: Domaine[] = [
     libelle: "Éligibilité des personnes à charge (21 ans)",
     acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L", LectureSeule: "L" },
   },
+  {
+    cle: "age_limite_famille",
+    libelle: "Âge limite famille (65 ans)",
+    acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L", LectureSeule: "L" },
+  },
   { cle: "cagnottes", libelle: "Cagnottes de solidarité", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L" } },
   { cle: "assemblees", libelle: "Assemblées", acces: { Administrateur: "E", Tresorier: "L", Secretaire: "E", LectureSeule: "L" } },
   { cle: "exports", libelle: "Exports Excel et CSV", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "E", Comptable: "E" } },

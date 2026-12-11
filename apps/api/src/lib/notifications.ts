@@ -5,8 +5,10 @@ import {
   adhesionPayee,
   niveauRelance,
   prochainNiveauAAlerter,
+  prochainNiveauAAlerterAgeFamille,
   resteAdhesion,
   type Compte,
+  type NiveauAlerteAgeLimiteFamille,
   type NiveauAlerteEligibilite,
   type Paiement,
 } from "@asofaso/core";
@@ -40,7 +42,8 @@ export type CategorieNotification =
   | "demande_personne"
   | "declaration_paiement"
   | "demande_coordonnees"
-  | "demande_adhesion";
+  | "demande_adhesion"
+  | "age_limite_famille";
 
 interface MetaCategorie {
   titre: string;
@@ -108,6 +111,11 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
     titre: "Nouvelle demande d'adhésion en ligne",
     libelleRoles: "Administrateur, Administrateur site web",
     roles: ["Administrateur", "admin_web"],
+  },
+  age_limite_famille: {
+    titre: "Titulaire ou conjoint d'un compte Famille approchant ou ayant atteint l'âge limite",
+    libelleRoles: "Administrateur, Trésorier, Secrétaire",
+    roles: ["Administrateur", "Tresorier", "Secretaire"],
   },
 };
 
@@ -310,6 +318,81 @@ export async function verifierEligibiliteDependants(db: Db): Promise<number> {
 }
 
 /**
+ * Âge limite famille (règle ajoutée après coup) : notifie le personnel et
+ * l'adhérent concerné à chaque nouveau seuil franchi (6 mois, 3 mois, puis
+ * « âge atteint ») pour le titulaire ou le conjoint d'un compte Famille
+ * actif. Ne déclenche jamais la scission elle-même : seule une décision
+ * explicite de l'administrateur, depuis l'écran dédié, peut faire passer la
+ * personne en compte individuel (voir routes/ageLimiteFamille.ts).
+ */
+export async function verifierAgeLimiteFamille(db: Db, ageLimiteFamilleAns: number): Promise<number> {
+  const maintenant = new Date();
+
+  const lignesComptesFamille = await db
+    .select({ numero: comptesTable.numero })
+    .from(comptesTable)
+    .where(and(eq(comptesTable.formule, "Famille"), eq(comptesTable.statut, "Actif")));
+  const comptesFamilleActifs = new Set(lignesComptesFamille.map((c) => c.numero));
+
+  const personnesCouple = (await db.select().from(personnesTable)).filter(
+    (p) => comptesFamilleActifs.has(p.compteNumero) && !!p.dateNaissance && (p.role === "Titulaire" || p.lienParente === "Conjoint")
+  );
+
+  let nbAlertes = 0;
+  for (const p of personnesCouple) {
+    const niveau = prochainNiveauAAlerterAgeFamille(
+      p.dateNaissance!,
+      maintenant,
+      p.derniereAlerteAgeLimiteFamille as NiveauAlerteAgeLimiteFamille,
+      ageLimiteFamilleAns
+    );
+    if (!niveau) continue;
+
+    await db.update(personnesTable).set({ derniereAlerteAgeLimiteFamille: niveau }).where(eq(personnesTable.id, p.id));
+
+    const suite =
+      niveau === "Alerte6Mois"
+        ? `atteindra ${ageLimiteFamilleAns} ans dans environ 6 mois`
+        : niveau === "Alerte3Mois"
+          ? `atteindra ${ageLimiteFamilleAns} ans dans environ 3 mois`
+          : `a atteint ${ageLimiteFamilleAns} ans`;
+    const titre = `${p.prenom} ${p.nom} ${niveau === "AgeAtteint" ? `a atteint ${ageLimiteFamilleAns} ans` : `approche de ${ageLimiteFamilleAns} ans`}`;
+    const message = `Compte N° ${p.compteNumero} — ${p.prenom} ${p.nom} ${suite}. Le compte peut être scindé en compte individuel depuis l'écran « Âge limite famille ».`;
+
+    await notifierRole(db, "age_limite_famille", { titre, message, lien: `/comptes/${p.compteNumero}` });
+
+    // Alerte à l'adhérent, dans son espace (réutilise l'infrastructure des messages groupés, section 5.3).
+    const maintenantIso = maintenant.toISOString();
+    const insertionAnnonce = await db
+      .insert(annoncesTable)
+      .values({
+        titre,
+        message: `${p.prenom} ${p.nom} ${suite}. Contactez le secrétariat pour toute question sur votre formule.`,
+        canalEmail: false,
+        canalApp: true,
+        filtreType: "Manuel",
+        filtreResume: "Alerte automatique — âge limite famille",
+        nbDestinataires: 1,
+        nbExclus: 0,
+        creePar: null,
+        creeLe: maintenantIso,
+      })
+      .returning({ id: annoncesTable.id });
+    await db.insert(annoncesDestinataires).values({
+      annonceId: insertionAnnonce[0]!.id,
+      compteNumero: p.compteNumero,
+      canal: "DansApp",
+      statut: "Envoye",
+      creeLe: maintenantIso,
+    });
+
+    nbAlertes++;
+  }
+
+  return nbAlertes;
+}
+
+/**
  * Resynchronise `dernierNiveauNotifie` pour un seul compte, juste après un
  * changement de statut de paiement (validation, refus ou annulation d'une
  * déclaration de l'adhérent) : sans ça, ce champ — utilisé entre autres par le
@@ -353,6 +436,7 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
   remisesADeposer: number;
   especesAgees: number;
   alertesEligibiliteDependants: number;
+  alertesAgeLimiteFamille: number;
 }> {
   const { params, jourLimite } = await chargerParametresTarifs(d1);
   const param = (await db.select().from(parametresAssociation).where(eq(parametresAssociation.id, 1)).limit(1))[0];
@@ -448,6 +532,7 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
   }
 
   const alertesEligibiliteDependants = await verifierEligibiliteDependants(db);
+  const alertesAgeLimiteFamille = await verifierAgeLimiteFamille(db, param?.ageLimiteFamille ?? 65);
 
   return {
     comptesARelancer,
@@ -455,5 +540,6 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
     remisesADeposer,
     especesAgees,
     alertesEligibiliteDependants,
+    alertesAgeLimiteFamille,
   };
 }
