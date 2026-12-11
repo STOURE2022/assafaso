@@ -39,6 +39,10 @@ import { DetailAnnonce } from "./pages/DetailAnnonce";
 import { RelevesBancaires } from "./pages/RelevesBancaires";
 import { DetailReleve } from "./pages/DetailReleve";
 import { DependantsEligibilite } from "./pages/DependantsEligibilite";
+import { Dirigeants } from "./pages/site/Dirigeants";
+import { Contenu } from "./pages/site/Contenu";
+import { ContactsWhatsapp } from "./pages/site/ContactsWhatsapp";
+import { DemandesAdhesion } from "./pages/site/DemandesAdhesion";
 
 export function App() {
   const { utilisateur, chargement, rafraichir, deconnexion } = useSession();
@@ -76,7 +80,16 @@ export function App() {
 
       {utilisateur ? (
         <Route path="/" element={<AppShell utilisateur={utilisateur} onDeconnexion={deconnexion} />}>
-          <Route index element={<TableauDeBord utilisateur={utilisateur} preferences={preferences} onModifierPreferences={modifier} />} />
+          <Route
+            index
+            element={
+              utilisateur.role === "admin_web" ? (
+                <Navigate to="/site/dirigeants" replace />
+              ) : (
+                <TableauDeBord utilisateur={utilisateur} preferences={preferences} onModifierPreferences={modifier} />
+              )
+            }
+          />
           <Route path="parametres" element={utilisateur.role === "Administrateur" ? <Parametres /> : <Navigate to="/" replace />} />
           <Route
             path="utilisateurs"
@@ -88,7 +101,10 @@ export function App() {
               utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier" ? <RapportImport /> : <Navigate to="/" replace />
             }
           />
-          <Route path="comptes" element={<Comptes utilisateur={utilisateur} />} />
+          <Route
+            path="comptes"
+            element={utilisateur.role !== "admin_web" ? <Comptes utilisateur={utilisateur} /> : <Navigate to="/" replace />}
+          />
           <Route
             path="comptes/nouveau"
             element={
@@ -160,7 +176,10 @@ export function App() {
               )
             }
           />
-          <Route path="recus" element={<Recus utilisateur={utilisateur} />} />
+          <Route
+            path="recus"
+            element={utilisateur.role !== "admin_web" ? <Recus utilisateur={utilisateur} /> : <Navigate to="/" replace />}
+          />
           <Route path="notifications/preferences" element={<PreferencesNotifications />} />
           <Route path="aide" element={<Aide utilisateur={utilisateur} />} />
           <Route path="aide/installer" element={<InstallerApplication />} />
@@ -268,6 +287,36 @@ export function App() {
                 <Navigate to="/" replace />
               )
             }
+          />
+          <Route
+            path="site/dirigeants"
+            element={
+              ["admin_web", "Administrateur"].includes(utilisateur.role) ? (
+                <Dirigeants utilisateur={utilisateur} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="site/contenu"
+            element={
+              ["admin_web", "Administrateur"].includes(utilisateur.role) ? <Contenu utilisateur={utilisateur} /> : <Navigate to="/" replace />
+            }
+          />
+          <Route
+            path="site/contacts-whatsapp"
+            element={
+              ["admin_web", "Administrateur"].includes(utilisateur.role) ? (
+                <ContactsWhatsapp utilisateur={utilisateur} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="site/demandes-adhesion"
+            element={["admin_web", "Administrateur"].includes(utilisateur.role) ? <DemandesAdhesion /> : <Navigate to="/" replace />}
           />
         </Route>
       ) : (

@@ -39,6 +39,14 @@ bucket_name = "asofaso-recus"
 binding = "DOCUMENTS"
 bucket_name = "asofaso-documents"
 
+# Médias publics du site vitrine (photos des dirigeants, réalisations,
+# actualités) : bucket séparé de DOCUMENTS/RECUS car servi sans authentification
+# avec un cache long, jamais de contenu privé ici. À créer depuis le tableau de
+# bord Cloudflare avant le premier déploiement distant.
+[[r2_buckets]]
+binding = "MEDIAS_SITE"
+bucket_name = "asofaso-medias-site"
+
 # Résumé quotidien (section 4, jalon M8) : 06:00 UTC chaque jour. Conversion
 # Europe/Paris non gérée ici (≈ 07:00 hiver / 08:00 été) — à ajuster si un
 # horaire local précis est requis. wrangler dev ne déclenche pas les crons :

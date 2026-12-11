@@ -12,7 +12,7 @@ export const utilisateurs = sqliteTable(
     email: text("email").notNull(),
     nom: text("nom").notNull(),
     role: text("role", {
-      enum: ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule"],
+      enum: ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule", "admin_web"],
     }).notNull(),
     actif: integer("actif", { mode: "boolean" }).notNull().default(true),
     creeLe: text("cree_le").notNull(),
@@ -521,7 +521,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion"],
     }).notNull(),
     titre: text("titre").notNull(),
     message: text("message"),
@@ -541,7 +541,7 @@ export const preferencesNotification = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion"],
     }).notNull(),
     dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
     push: integer("push", { mode: "boolean" }).notNull().default(false),
@@ -751,4 +751,113 @@ export const relevesLignes = sqliteTable(
     index("idx_releves_lignes_empreinte").on(t.empreinte),
     index("idx_releves_lignes_statut").on(t.statut),
   ]
+);
+
+/**
+ * Contenu public du site vitrine ASOFASO (refonte site.md), géré par le rôle
+ * admin_web : membres du bureau affichés sur la page "Nos dirigeants".
+ */
+export const dirigeants = sqliteTable(
+  "dirigeants",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    nom: text("nom").notNull(),
+    prenom: text("prenom").notNull(),
+    fonction: text("fonction").notNull(),
+    ordreAffichage: integer("ordre_affichage").notNull().default(0),
+    photoCheminR2: text("photo_chemin_r2"),
+    actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_dirigeants_ordre").on(t.ordreAffichage)]
+);
+
+/** Missions de l'association affichées sur la page "Nos missions". */
+export const missions = sqliteTable(
+  "missions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    titre: text("titre").notNull(),
+    description: text("description").notNull(),
+    ordreAffichage: integer("ordre_affichage").notNull().default(0),
+    actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_missions_ordre").on(t.ordreAffichage)]
+);
+
+/** Actions et réalisations affichées sur la page "Nos actions et réalisations". */
+export const realisations = sqliteTable(
+  "realisations",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    titre: text("titre").notNull(),
+    description: text("description").notNull(),
+    dateRealisation: text("date_realisation"),
+    photoCheminR2: text("photo_chemin_r2"),
+    ordreAffichage: integer("ordre_affichage").notNull().default(0),
+    actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_realisations_ordre").on(t.ordreAffichage)]
+);
+
+/** Actualités publiées sur la page "Actualités" du site vitrine. */
+export const actualites = sqliteTable(
+  "actualites",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    titre: text("titre").notNull(),
+    slug: text("slug").notNull(),
+    resume: text("resume").notNull(),
+    contenu: text("contenu").notNull(),
+    photoCheminR2: text("photo_chemin_r2"),
+    statut: text("statut", { enum: ["Brouillon", "Publiee"] }).notNull().default("Brouillon"),
+    publieLe: text("publie_le"),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [unique("uq_actualites_slug").on(t.slug), index("idx_actualites_statut").on(t.statut)]
+);
+
+/** Contacts WhatsApp affichés sur la page "Adhésion" pour les demandes d'adhésion. */
+export const contactsWhatsapp = sqliteTable(
+  "contacts_whatsapp",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    nom: text("nom").notNull(),
+    fonction: text("fonction"),
+    numero: text("numero").notNull(),
+    messagePrerempli: text("message_prerempli"),
+    ordreAffichage: integer("ordre_affichage").notNull().default(0),
+    actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_contacts_whatsapp_ordre").on(t.ordreAffichage)]
+);
+
+/**
+ * Demande d'adhésion publique (formulaire du site vitrine, aucune session
+ * requise) : en attente de validation par admin_web/Administrateur. Pas de FK
+ * compteNumero (aucun compte n'existe encore à la soumission) ; `compteNumeroCree`
+ * n'est renseigné qu'à la validation, qui crée le compte réel.
+ */
+export const demandesAdhesion = sqliteTable(
+  "demandes_adhesion",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    nom: text("nom").notNull(),
+    prenoms: text("prenoms").notNull(),
+    dateNaissance: text("date_naissance"),
+    telephone: text("telephone").notNull(),
+    email: text("email"),
+    formuleSouhaitee: text("formule_souhaitee", { enum: ["Famille", "Individuel"] }).notNull(),
+    message: text("message"),
+    statut: text("statut", { enum: ["EnAttente", "Validee", "Refusee"] }).notNull().default("EnAttente"),
+    motifRefus: text("motif_refus"),
+    compteNumeroCree: integer("compte_numero_cree").references(() => comptes.numero, { onUpdate: "cascade" }),
+    creeLe: text("cree_le").notNull(),
+    traiteLe: text("traite_le"),
+    traiteParUtilisateurId: integer("traite_par_utilisateur_id").references(() => utilisateurs.id),
+  },
+  (t) => [index("idx_demandes_adhesion_statut").on(t.statut)]
 );

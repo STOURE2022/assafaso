@@ -39,7 +39,8 @@ export type CategorieNotification =
   | "dependant_eligibilite"
   | "demande_personne"
   | "declaration_paiement"
-  | "demande_coordonnees";
+  | "demande_coordonnees"
+  | "demande_adhesion";
 
 interface MetaCategorie {
   titre: string;
@@ -102,6 +103,11 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
     titre: "Nouvelle demande de modification de coordonnées",
     libelleRoles: "Administrateur, Trésorier",
     roles: ["Administrateur", "Tresorier"],
+  },
+  demande_adhesion: {
+    titre: "Nouvelle demande d'adhésion en ligne",
+    libelleRoles: "Administrateur, Administrateur site web",
+    roles: ["Administrateur", "admin_web"],
   },
 };
 

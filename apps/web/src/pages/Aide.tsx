@@ -48,6 +48,12 @@ const ETAPES_PAR_ROLE: Record<Role, string[]> = {
     "Vérifier les écarts signalés sur les remises en banque",
   ],
   LectureSeule: ["Consulter le tableau de bord", "Ouvrir la fiche d'un compte", "Consulter le listing des adhérents"],
+  admin_web: [
+    "Renseigner les dirigeants du bureau (nom, fonction, photo)",
+    "Compléter les missions, réalisations et actualités du site public",
+    "Ajouter les contacts WhatsApp affichés sur la page Adhésion",
+    "Traiter les demandes d'adhésion en ligne (valider ou refuser)",
+  ],
 };
 
 const QUESTIONS = [

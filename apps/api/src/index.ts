@@ -28,13 +28,28 @@ import annoncesRouter from "./routes/annonces";
 import relevesRouter from "./routes/releves";
 import dependantsRouter from "./routes/dependants";
 import navCompteursRouter from "./routes/navCompteurs";
+import dirigeantsRouter from "./routes/dirigeants";
+import missionsRouter from "./routes/missions";
+import realisationsRouter from "./routes/realisations";
+import actualitesRouter from "./routes/actualites";
+import contactsWhatsappRouter from "./routes/contactsWhatsapp";
+import demandesAdhesionRouter from "./routes/demandesAdhesion";
+import siteMediasRouter from "./routes/siteMedias";
 import { createDb } from "@asofaso/db";
 import { genererResumeQuotidien } from "./lib/notifications";
 import type { Env, Variables } from "./types";
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-const ORIGINES_AUTORISEES = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8787"];
+// "http://localhost:3000" : apps/site (Next.js) en dev local. L'origine de
+// prod du nouveau site (domaine réel encore inconnu) devra être ajoutée ici
+// avant tout déploiement distant.
+const ORIGINES_AUTORISEES = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:8787",
+  "http://localhost:3000",
+];
 
 app.use("*", secureHeaders());
 app.use("/api/*", cors({ origin: ORIGINES_AUTORISEES, credentials: true }));
@@ -68,6 +83,16 @@ app.route("/api/annonces", annoncesRouter);
 app.route("/api/releves", relevesRouter);
 app.route("/api/dependants", dependantsRouter);
 app.route("/api/nav-compteurs", navCompteursRouter);
+
+// Site vitrine public ASOFASO (refonte site.md) : lecture publique du contenu,
+// écriture réservée au rôle admin_web (et à l'Administrateur).
+app.route("/api/site/dirigeants", dirigeantsRouter);
+app.route("/api/site/missions", missionsRouter);
+app.route("/api/site/realisations", realisationsRouter);
+app.route("/api/site/actualites", actualitesRouter);
+app.route("/api/site/contacts-whatsapp", contactsWhatsappRouter);
+app.route("/api/site/demandes-adhesion", demandesAdhesionRouter);
+app.route("/api/site/medias", siteMediasRouter);
 
 // Sert le front (apps/web, build Vite) depuis le même Worker : les fichiers
 // statiques qui existent sont servis directement par Cloudflare avant même

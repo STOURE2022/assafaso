@@ -9,6 +9,7 @@ Application de gestion pour l'association ASOFASO. Voir `Prompt application ASOF
 - `packages/shared` — rôles et matrice des droits, partagés par l'API et le web.
 - `apps/api` — Worker Hono : authentification par code à usage unique, rôles, paramètres, journal d'audit, préférences d'affichage.
 - `apps/web` — React + Vite + Tailwind : connexion, coquille applicative par rôle, écran Paramètres.
+- `apps/site` — Next.js : site public vitrine ASOFASO (refonte `claude_lecture/faso/site.md`), consomme en lecture seule les routes publiques `GET /api/site/*` de `apps/api`.
 
 Aucune valeur réelle (IBAN, Wero, e-mail) n'est utilisée : les coordonnées de paiement sont des placeholders modifiables depuis l'écran Paramètres, et le code de connexion est seulement affiché dans la console du serveur (jamais envoyé par e-mail tant qu'aucun fournisseur n'est explicitement activé).
 
@@ -31,6 +32,17 @@ npm run dev --workspace=@asofaso/web
 ```
 
 Ouvrez http://localhost:5173. Connectez-vous avec `admin@asofaso.local` (rôle Administrateur) ou `tresorier@asofaso.local` (rôle Trésorier) : le code à 6 chiffres s'affiche dans le terminal de l'API (`[simulation e-mail] Code de connexion pour … : ######`).
+
+## Site public ASOFASO (`apps/site`)
+
+Nouveau rôle personnel `admin_web` : gère uniquement le contenu du site public (dirigeants, missions, réalisations, actualités, contacts WhatsApp, demandes d'adhésion en ligne), sans aucun accès à la plateforme de gestion (comptes, paiements, exports…) — voir `packages/shared/src/roles.ts` et les routes `apps/api/src/routes/{dirigeants,missions,realisations,actualites,contactsWhatsapp,demandesAdhesion,siteMedias}.ts`.
+
+```bash
+# Terminal 3 — Site public (port 3000, lit NEXT_PUBLIC_API_BASE_URL dans apps/site/.env.local)
+npm run dev --workspace=@asofaso/site
+```
+
+Avant un premier déploiement distant, créer le bucket R2 `asofaso-medias-site` depuis le tableau de bord Cloudflare (binding `MEDIAS_SITE` dans `apps/api/wrangler.toml`), et ajouter le domaine réel de `apps/site` à `ORIGINES_AUTORISEES` dans `apps/api/src/index.ts` (actuellement seulement `http://localhost:3000` en dev).
 
 ## Tests
 

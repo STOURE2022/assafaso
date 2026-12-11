@@ -1,0 +1,667 @@
+import { useEffect, useState } from "react";
+import { Button } from "../../components/ui/Button";
+import { Badge } from "../../components/ui/Badge";
+import { api, ApiError } from "../../lib/api";
+import { uploaderPhoto, urlMedia } from "../../lib/siteMedias";
+import type { Utilisateur } from "../../hooks/useSession";
+
+interface Mission {
+  id: number;
+  titre: string;
+  description: string;
+  ordreAffichage: number;
+  actif: boolean;
+}
+
+interface Realisation {
+  id: number;
+  titre: string;
+  description: string;
+  dateRealisation: string | null;
+  photoCheminR2: string | null;
+  ordreAffichage: number;
+  actif: boolean;
+}
+
+interface Actualite {
+  id: number;
+  titre: string;
+  slug: string;
+  resume: string;
+  contenu: string;
+  photoCheminR2: string | null;
+  statut: "Brouillon" | "Publiee";
+  creeLe: string;
+}
+
+function ErreurLigne({ erreur }: { erreur: string | null }) {
+  if (!erreur) return null;
+  return <div className="text-sm text-[var(--color-danger)]">{erreur}</div>;
+}
+
+function Onglet({ titre, actif, onClick }: { titre: string; actif: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-full border px-4 py-1.5 text-sm font-bold cursor-pointer ${
+        actif ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)]" : "border-[var(--color-border)] bg-transparent"
+      }`}
+    >
+      {titre}
+    </button>
+  );
+}
+
+function OngletMissions({ peutEcrire }: { peutEcrire: boolean }) {
+  const [lignes, setLignes] = useState<Mission[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [titre, setTitre] = useState("");
+  const [description, setDescription] = useState("");
+
+  const [editionId, setEditionId] = useState<number | null>(null);
+  const [editionTitre, setEditionTitre] = useState("");
+  const [editionDescription, setEditionDescription] = useState("");
+
+  function charger() {
+    api<{ resultats: Mission[] }>("/site/missions?tous=1").then((d) => setLignes(d.resultats)).catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }
+  useEffect(charger, []);
+
+  async function creer() {
+    if (!titre.trim() || !description.trim()) return;
+    try {
+      await api("/site/missions", { method: "POST", body: JSON.stringify({ titre, description }) });
+      setOuvert(false);
+      setTitre("");
+      setDescription("");
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    }
+  }
+
+  async function basculer(m: Mission) {
+    try {
+      await api(`/site/missions/${m.id}`, { method: "PUT", body: JSON.stringify({ actif: !m.actif }) });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    }
+  }
+
+  async function supprimer(m: Mission) {
+    if (!confirm(`Supprimer la mission « ${m.titre} » ?`)) return;
+    try {
+      await api(`/site/missions/${m.id}`, { method: "DELETE" });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
+    }
+  }
+
+  function ouvrirEdition(m: Mission) {
+    setEditionId(m.id);
+    setEditionTitre(m.titre);
+    setEditionDescription(m.description);
+  }
+
+  function annulerEdition() {
+    setEditionId(null);
+  }
+
+  async function enregistrerEdition(m: Mission) {
+    if (!editionTitre.trim() || !editionDescription.trim()) return;
+    try {
+      await api(`/site/missions/${m.id}`, { method: "PUT", body: JSON.stringify({ titre: editionTitre, description: editionDescription }) });
+      annulerEdition();
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {peutEcrire && <Button onClick={() => setOuvert((v) => !v)} className="w-fit">+ Nouvelle mission</Button>}
+      <ErreurLigne erreur={erreur} />
+      {ouvert && (
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-3">
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Titre
+            <input value={titre} onChange={(e) => setTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            Description
+            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variante="secondaire" onClick={() => setOuvert(false)}>Annuler</Button>
+            <Button onClick={creer} disabled={!titre.trim() || !description.trim()}>Créer</Button>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {(lignes ?? []).map((m) => {
+          if (editionId === m.id) {
+            return (
+              <div key={m.id} className="bg-[var(--color-surface)] border border-[var(--color-primary)] rounded-2xl p-4 flex flex-col gap-3 sm:col-span-2">
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                  Titre
+                  <input value={editionTitre} onChange={(e) => setEditionTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                  Description
+                  <textarea rows={2} value={editionDescription} onChange={(e) => setEditionDescription(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <Button variante="secondaire" onClick={annulerEdition}>Annuler</Button>
+                  <Button onClick={() => enregistrerEdition(m)} disabled={!editionTitre.trim() || !editionDescription.trim()}>Enregistrer</Button>
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div key={m.id} className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4 flex justify-between items-start gap-3 transition-opacity ${m.actif ? "" : "opacity-60"}`}>
+              <div className="flex gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[var(--color-surface-2)] flex items-center justify-center text-xl flex-none">🎯</div>
+                <div>
+                  <div className="font-bold text-sm">{m.titre}</div>
+                  <div className="text-sm text-[var(--color-text-muted)] mt-1">{m.description}</div>
+                </div>
+              </div>
+              {peutEcrire && (
+                <div className="flex flex-col gap-1.5 flex-none">
+                  <button onClick={() => ouvrirEdition(m)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Modifier
+                  </button>
+                  <button onClick={() => basculer(m)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    {m.actif ? "Masquer" : "Publier"}
+                  </button>
+                  <button onClick={() => supprimer(m)} className="bg-transparent border border-[var(--color-border)] text-[var(--color-danger)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Supprimer
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {lignes && lignes.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-6 sm:col-span-2">Aucune mission pour l'instant.</div>}
+      </div>
+    </div>
+  );
+}
+
+function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
+  const [lignes, setLignes] = useState<Realisation[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [titre, setTitre] = useState("");
+  const [description, setDescription] = useState("");
+  const [dateRealisation, setDateRealisation] = useState("");
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [apercu, setApercu] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const [editionId, setEditionId] = useState<number | null>(null);
+  const [editionTitre, setEditionTitre] = useState("");
+  const [editionDescription, setEditionDescription] = useState("");
+  const [editionDate, setEditionDate] = useState("");
+  const [editionFichier, setEditionFichier] = useState<File | null>(null);
+  const [editionApercu, setEditionApercu] = useState<string | null>(null);
+  const [editionEnCours, setEditionEnCours] = useState(false);
+
+  function charger() {
+    api<{ resultats: Realisation[] }>("/site/realisations?tous=1").then((d) => setLignes(d.resultats)).catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }
+  useEffect(charger, []);
+
+  function choisirFichier(f: File | null) {
+    setFichier(f);
+    setApercu(f ? URL.createObjectURL(f) : null);
+  }
+
+  async function creer() {
+    if (!titre.trim() || !description.trim()) return;
+    setEnCours(true);
+    try {
+      const photoCheminR2 = fichier ? await uploaderPhoto(fichier) : undefined;
+      await api("/site/realisations", {
+        method: "POST",
+        body: JSON.stringify({ titre, description, dateRealisation: dateRealisation || undefined, photoCheminR2 }),
+      });
+      setOuvert(false);
+      setTitre("");
+      setDescription("");
+      setDateRealisation("");
+      choisirFichier(null);
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  async function basculer(r: Realisation) {
+    try {
+      await api(`/site/realisations/${r.id}`, { method: "PUT", body: JSON.stringify({ actif: !r.actif }) });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    }
+  }
+
+  async function supprimer(r: Realisation) {
+    if (!confirm(`Supprimer la réalisation « ${r.titre} » ?`)) return;
+    try {
+      await api(`/site/realisations/${r.id}`, { method: "DELETE" });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
+    }
+  }
+
+  function ouvrirEdition(r: Realisation) {
+    setEditionId(r.id);
+    setEditionTitre(r.titre);
+    setEditionDescription(r.description);
+    setEditionDate(r.dateRealisation ?? "");
+    setEditionFichier(null);
+    setEditionApercu(r.photoCheminR2 ? urlMedia(r.photoCheminR2) : null);
+  }
+
+  function annulerEdition() {
+    setEditionId(null);
+    setEditionFichier(null);
+    setEditionApercu(null);
+  }
+
+  function choisirFichierEdition(f: File | null) {
+    setEditionFichier(f);
+    setEditionApercu(f ? URL.createObjectURL(f) : editionApercu);
+  }
+
+  async function enregistrerEdition(r: Realisation) {
+    if (!editionTitre.trim() || !editionDescription.trim()) return;
+    setEditionEnCours(true);
+    try {
+      const photoCheminR2 = editionFichier ? await uploaderPhoto(editionFichier) : undefined;
+      await api(`/site/realisations/${r.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          titre: editionTitre,
+          description: editionDescription,
+          dateRealisation: editionDate || null,
+          ...(photoCheminR2 ? { photoCheminR2 } : {}),
+        }),
+      });
+      annulerEdition();
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    } finally {
+      setEditionEnCours(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {peutEcrire && <Button onClick={() => setOuvert((v) => !v)} className="w-fit">+ Nouvelle réalisation</Button>}
+      <ErreurLigne erreur={erreur} />
+      {ouvert && (
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col sm:flex-row gap-5">
+          <div className="flex flex-col items-center gap-2 flex-none">
+            {apercu ? (
+              <img src={apercu} alt="Aperçu" className="w-28 h-28 object-cover rounded-2xl" />
+            ) : (
+              <div className="w-28 h-28 rounded-2xl bg-[var(--color-surface-2)] border border-dashed border-[var(--color-border)] flex items-center justify-center text-xs text-[var(--color-text-muted)] text-center px-2">
+                Aperçu photo
+              </div>
+            )}
+            <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+              Choisir une photo
+              <input type="file" accept="image/*" onChange={(e) => choisirFichier(e.target.files?.[0] ?? null)} className="hidden" />
+            </label>
+          </div>
+          <div className="flex-1 flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Titre
+              <input value={titre} onChange={(e) => setTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Description
+              <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold w-fit">
+              Date (facultatif)
+              <input type="date" value={dateRealisation} onChange={(e) => setDateRealisation(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variante="secondaire" onClick={() => setOuvert(false)}>Annuler</Button>
+              <Button onClick={creer} disabled={!titre.trim() || !description.trim() || enCours}>Créer</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {(lignes ?? []).map((r) => {
+          if (editionId === r.id) {
+            return (
+              <div key={r.id} className="bg-[var(--color-surface)] border border-[var(--color-primary)] rounded-2xl p-4 flex flex-col sm:flex-row gap-4 sm:col-span-2">
+                <div className="flex flex-col items-center gap-2 flex-none">
+                  {editionApercu ? (
+                    <img src={editionApercu} alt="Aperçu" className="w-24 h-24 object-cover rounded-2xl" />
+                  ) : (
+                    <div className="w-24 h-24 rounded-2xl bg-[var(--color-surface-2)] flex items-center justify-center text-2xl">🏆</div>
+                  )}
+                  <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+                    Changer la photo
+                    <input type="file" accept="image/*" onChange={(e) => choisirFichierEdition(e.target.files?.[0] ?? null)} className="hidden" />
+                  </label>
+                </div>
+                <div className="flex-1 flex flex-col gap-3">
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Titre
+                    <input value={editionTitre} onChange={(e) => setEditionTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Description
+                    <textarea rows={2} value={editionDescription} onChange={(e) => setEditionDescription(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold w-fit">
+                    Date
+                    <input type="date" value={editionDate} onChange={(e) => setEditionDate(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    <Button variante="secondaire" onClick={annulerEdition}>Annuler</Button>
+                    <Button onClick={() => enregistrerEdition(r)} disabled={!editionTitre.trim() || !editionDescription.trim() || editionEnCours}>Enregistrer</Button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div key={r.id} className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden flex gap-3 transition-opacity ${r.actif ? "" : "opacity-60"}`}>
+              {r.photoCheminR2 ? (
+                <img src={urlMedia(r.photoCheminR2)} alt={r.titre} className="w-24 h-auto object-cover flex-none" />
+              ) : (
+                <div className="w-24 flex-none bg-[var(--color-surface-2)] flex items-center justify-center text-2xl">🏆</div>
+              )}
+              <div className="py-3 pr-3 flex-1 min-w-0">
+                <div className="font-bold text-sm">{r.titre}{r.dateRealisation ? ` · ${new Date(r.dateRealisation).toLocaleDateString("fr-FR")}` : ""}</div>
+                <div className="text-sm text-[var(--color-text-muted)] mt-1">{r.description}</div>
+              </div>
+              {peutEcrire && (
+                <div className="flex flex-col gap-1.5 flex-none py-3 pr-3 justify-center">
+                  <button onClick={() => ouvrirEdition(r)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Modifier
+                  </button>
+                  <button onClick={() => basculer(r)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    {r.actif ? "Masquer" : "Publier"}
+                  </button>
+                  <button onClick={() => supprimer(r)} className="bg-transparent border border-[var(--color-border)] text-[var(--color-danger)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Supprimer
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {lignes && lignes.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-6 sm:col-span-2">Aucune réalisation pour l'instant.</div>}
+      </div>
+    </div>
+  );
+}
+
+function OngletActualites({ peutEcrire }: { peutEcrire: boolean }) {
+  const [lignes, setLignes] = useState<Actualite[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [titre, setTitre] = useState("");
+  const [resume, setResume] = useState("");
+  const [contenu, setContenu] = useState("");
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [apercu, setApercu] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const [editionId, setEditionId] = useState<number | null>(null);
+  const [editionTitre, setEditionTitre] = useState("");
+  const [editionResume, setEditionResume] = useState("");
+  const [editionContenu, setEditionContenu] = useState("");
+  const [editionFichier, setEditionFichier] = useState<File | null>(null);
+  const [editionApercu, setEditionApercu] = useState<string | null>(null);
+  const [editionEnCours, setEditionEnCours] = useState(false);
+
+  function charger() {
+    api<{ resultats: Actualite[] }>("/site/actualites?tous=1").then((d) => setLignes(d.resultats)).catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }
+  useEffect(charger, []);
+
+  function choisirFichier(f: File | null) {
+    setFichier(f);
+    setApercu(f ? URL.createObjectURL(f) : null);
+  }
+
+  async function creer() {
+    if (!titre.trim() || !resume.trim() || !contenu.trim()) return;
+    setEnCours(true);
+    try {
+      const photoCheminR2 = fichier ? await uploaderPhoto(fichier) : undefined;
+      await api("/site/actualites", { method: "POST", body: JSON.stringify({ titre, resume, contenu, photoCheminR2 }) });
+      setOuvert(false);
+      setTitre("");
+      setResume("");
+      setContenu("");
+      choisirFichier(null);
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  async function basculerStatut(a: Actualite) {
+    try {
+      await api(`/site/actualites/${a.id}`, { method: "PUT", body: JSON.stringify({ statut: a.statut === "Publiee" ? "Brouillon" : "Publiee" }) });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    }
+  }
+
+  async function supprimer(a: Actualite) {
+    if (!confirm(`Supprimer l'actualité « ${a.titre} » ?`)) return;
+    try {
+      await api(`/site/actualites/${a.id}`, { method: "DELETE" });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
+    }
+  }
+
+  function ouvrirEdition(a: Actualite) {
+    setEditionId(a.id);
+    setEditionTitre(a.titre);
+    setEditionResume(a.resume);
+    setEditionContenu(a.contenu);
+    setEditionFichier(null);
+    setEditionApercu(a.photoCheminR2 ? urlMedia(a.photoCheminR2) : null);
+  }
+
+  function annulerEdition() {
+    setEditionId(null);
+    setEditionFichier(null);
+    setEditionApercu(null);
+  }
+
+  function choisirFichierEdition(f: File | null) {
+    setEditionFichier(f);
+    setEditionApercu(f ? URL.createObjectURL(f) : editionApercu);
+  }
+
+  async function enregistrerEdition(a: Actualite) {
+    if (!editionTitre.trim() || !editionResume.trim() || !editionContenu.trim()) return;
+    setEditionEnCours(true);
+    try {
+      const photoCheminR2 = editionFichier ? await uploaderPhoto(editionFichier) : undefined;
+      await api(`/site/actualites/${a.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          titre: editionTitre,
+          resume: editionResume,
+          contenu: editionContenu,
+          ...(photoCheminR2 ? { photoCheminR2 } : {}),
+        }),
+      });
+      annulerEdition();
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    } finally {
+      setEditionEnCours(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {peutEcrire && <Button onClick={() => setOuvert((v) => !v)} className="w-fit">+ Nouvelle actualité</Button>}
+      <ErreurLigne erreur={erreur} />
+      {ouvert && (
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col sm:flex-row gap-5">
+          <div className="flex flex-col items-center gap-2 flex-none">
+            {apercu ? (
+              <img src={apercu} alt="Aperçu" className="w-28 h-28 object-cover rounded-2xl" />
+            ) : (
+              <div className="w-28 h-28 rounded-2xl bg-[var(--color-surface-2)] border border-dashed border-[var(--color-border)] flex items-center justify-center text-xs text-[var(--color-text-muted)] text-center px-2">
+                Aperçu photo
+              </div>
+            )}
+            <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+              Choisir une photo
+              <input type="file" accept="image/*" onChange={(e) => choisirFichier(e.target.files?.[0] ?? null)} className="hidden" />
+            </label>
+          </div>
+          <div className="flex-1 flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Titre
+              <input value={titre} onChange={(e) => setTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Résumé
+              <textarea rows={2} value={resume} onChange={(e) => setResume(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Contenu
+              <textarea rows={5} value={contenu} onChange={(e) => setContenu(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+            </label>
+            <p className="text-xs text-[var(--color-text-muted)] m-0">Créée en brouillon ; publiez-la ensuite depuis la liste.</p>
+            <div className="flex justify-end gap-2">
+              <Button variante="secondaire" onClick={() => setOuvert(false)}>Annuler</Button>
+              <Button onClick={creer} disabled={!titre.trim() || !resume.trim() || !contenu.trim() || enCours}>Créer</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-2.5">
+        {(lignes ?? []).map((a) => {
+          if (editionId === a.id) {
+            return (
+              <div key={a.id} className="bg-[var(--color-surface)] border border-[var(--color-primary)] rounded-2xl p-4 flex flex-col sm:flex-row gap-4">
+                <div className="flex flex-col items-center gap-2 flex-none">
+                  {editionApercu ? (
+                    <img src={editionApercu} alt="Aperçu" className="w-24 h-24 object-cover rounded-2xl" />
+                  ) : (
+                    <div className="w-24 h-24 rounded-2xl bg-[var(--color-surface-2)] flex items-center justify-center text-2xl">📣</div>
+                  )}
+                  <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+                    Changer la photo
+                    <input type="file" accept="image/*" onChange={(e) => choisirFichierEdition(e.target.files?.[0] ?? null)} className="hidden" />
+                  </label>
+                </div>
+                <div className="flex-1 flex flex-col gap-3">
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Titre
+                    <input value={editionTitre} onChange={(e) => setEditionTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Résumé
+                    <textarea rows={2} value={editionResume} onChange={(e) => setEditionResume(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Contenu
+                    <textarea rows={5} value={editionContenu} onChange={(e) => setEditionContenu(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    <Button variante="secondaire" onClick={annulerEdition}>Annuler</Button>
+                    <Button
+                      onClick={() => enregistrerEdition(a)}
+                      disabled={!editionTitre.trim() || !editionResume.trim() || !editionContenu.trim() || editionEnCours}
+                    >
+                      Enregistrer
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div key={a.id} className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden flex gap-3">
+              {a.photoCheminR2 ? (
+                <img src={urlMedia(a.photoCheminR2)} alt={a.titre} className="w-20 h-auto object-cover flex-none" />
+              ) : (
+                <div className="w-20 flex-none bg-[var(--color-surface-2)] flex items-center justify-center text-2xl">📣</div>
+              )}
+              <div className="py-3 flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <div className="font-bold text-sm">{a.titre}</div>
+                  <Badge statut={a.statut === "Publiee" ? "succes" : "neutre"}>{a.statut === "Publiee" ? "Publiée" : "Brouillon"}</Badge>
+                </div>
+                <div className="text-sm text-[var(--color-text-muted)] mt-1">{a.resume}</div>
+              </div>
+              {peutEcrire && (
+                <div className="flex flex-col gap-1.5 flex-none py-3 pr-3 justify-center">
+                  <button onClick={() => ouvrirEdition(a)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Modifier
+                  </button>
+                  <button onClick={() => basculerStatut(a)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    {a.statut === "Publiee" ? "Repasser en brouillon" : "Publier"}
+                  </button>
+                  <button onClick={() => supprimer(a)} className="bg-transparent border border-[var(--color-border)] text-[var(--color-danger)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Supprimer
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {lignes && lignes.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-6">Aucune actualité pour l'instant.</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Contenu({ utilisateur }: { utilisateur: Utilisateur }) {
+  const [onglet, setOnglet] = useState<"missions" | "realisations" | "actualites">("missions");
+  const peutEcrire = utilisateur.role === "admin_web" || utilisateur.role === "Administrateur";
+
+  return (
+    <div className="max-w-4xl flex flex-col gap-5">
+      <div>
+        <h1 className="text-2xl font-extrabold m-0">📰 Contenu du site</h1>
+        <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-lg">
+          Missions, réalisations et actualités affichées sur le site public ASOFASO.
+        </p>
+      </div>
+      <div className="flex gap-2 flex-wrap">
+        <Onglet titre="🎯 Missions" actif={onglet === "missions"} onClick={() => setOnglet("missions")} />
+        <Onglet titre="🏆 Réalisations" actif={onglet === "realisations"} onClick={() => setOnglet("realisations")} />
+        <Onglet titre="📣 Actualités" actif={onglet === "actualites"} onClick={() => setOnglet("actualites")} />
+      </div>
+      {onglet === "missions" && <OngletMissions peutEcrire={peutEcrire} />}
+      {onglet === "realisations" && <OngletRealisations peutEcrire={peutEcrire} />}
+      {onglet === "actualites" && <OngletActualites peutEcrire={peutEcrire} />}
+    </div>
+  );
+}

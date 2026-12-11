@@ -5,6 +5,7 @@ export interface Env {
   DB: D1Database;
   RECUS: R2Bucket;
   DOCUMENTS: R2Bucket;
+  MEDIAS_SITE: R2Bucket;
   ASSETS: Fetcher;
   AUTH_CODE_DESACTIVE?: string;
 }
