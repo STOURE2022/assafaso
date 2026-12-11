@@ -35,6 +35,7 @@ import actualitesRouter from "./routes/actualites";
 import contactsWhatsappRouter from "./routes/contactsWhatsapp";
 import demandesAdhesionRouter from "./routes/demandesAdhesion";
 import siteMediasRouter from "./routes/siteMedias";
+import parametresSiteRouter from "./routes/parametresSite";
 import { createDb } from "@asofaso/db";
 import { genererResumeQuotidien } from "./lib/notifications";
 import type { Env, Variables } from "./types";
@@ -51,6 +52,10 @@ const ORIGINES_AUTORISEES = [
   "http://localhost:3000",
 ];
 
+// Médias publics du site vitrine : CORP assoupli AVANT le secureHeaders() global
+// (CORP "same-origin" par défaut) pour que le site public, sur une autre origine,
+// puisse afficher ces images en <img> — sans ça le navigateur les bloque silencieusement.
+app.use("/api/site/medias/*", secureHeaders({ crossOriginResourcePolicy: "cross-origin" }));
 app.use("*", secureHeaders());
 app.use("/api/*", cors({ origin: ORIGINES_AUTORISEES, credentials: true }));
 app.use("/api/*", csrf({ origin: ORIGINES_AUTORISEES }));
@@ -93,6 +98,7 @@ app.route("/api/site/actualites", actualitesRouter);
 app.route("/api/site/contacts-whatsapp", contactsWhatsappRouter);
 app.route("/api/site/demandes-adhesion", demandesAdhesionRouter);
 app.route("/api/site/medias", siteMediasRouter);
+app.route("/api/site/parametres", parametresSiteRouter);
 
 // Sert le front (apps/web, build Vite) depuis le même Worker : les fichiers
 // statiques qui existent sont servis directement par Cloudflare avant même

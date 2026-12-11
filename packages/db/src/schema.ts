@@ -867,3 +867,15 @@ export const demandesAdhesion = sqliteTable(
   },
   (t) => [index("idx_demandes_adhesion_statut").on(t.statut)]
 );
+
+/**
+ * Réglages du site vitrine à ligne unique (id fixe = 1), gérés par admin_web :
+ * photo du bandeau d'accueil, et logo partagé par le site public ET la
+ * plateforme de gestion (en-tête de l'admin, écrans de connexion).
+ */
+export const parametresSite = sqliteTable("parametres_site", {
+  id: integer("id").primaryKey(),
+  photoAccueilCheminR2: text("photo_accueil_chemin_r2"),
+  logoCheminR2: text("logo_chemin_r2"),
+  modifieLe: text("modifie_le"),
+});

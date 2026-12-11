@@ -62,6 +62,16 @@ export async function obtenirActualite(slug: string): Promise<Actualite | null> 
   }
 }
 
+export async function obtenirPhotoAccueil(): Promise<string | null> {
+  const { photoAccueilCheminR2 } = await api<{ photoAccueilCheminR2: string | null }>("/parametres");
+  return photoAccueilCheminR2;
+}
+
+export async function obtenirLogo(): Promise<string | null> {
+  const { logoCheminR2 } = await api<{ logoCheminR2: string | null }>("/parametres");
+  return logoCheminR2;
+}
+
 export async function listerContactsWhatsapp(): Promise<ContactWhatsapp[]> {
   const { resultats } = await api<{ resultats: ContactWhatsapp[] }>("/contacts-whatsapp");
   return resultats;

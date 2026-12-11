@@ -1,19 +1,26 @@
 import Link from "next/link";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { obtenirLogo, urlMedia } from "../services/api";
 
-export function Footer() {
+export async function Footer() {
+  const logoCheminR2 = await obtenirLogo().catch(() => null);
+
   return (
     <footer className="bg-brand-deep text-white border-t border-brand-gold/25">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white text-brand-deep flex items-center justify-center">
-                <svg className="w-5 h-5" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                  <path d="M16 4L27 10.5V21.5L16 28L5 21.5V10.5L16 4Z" stroke="#C9A45C" strokeWidth="2" />
-                  <path d="M16 10L22 21H10L16 10Z" fill="#145C42" />
-                </svg>
-              </div>
+              {logoCheminR2 ? (
+                <img src={urlMedia(logoCheminR2)} alt="ASOFASO" className="w-10 h-10 rounded-xl object-cover" />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-white text-brand-deep flex items-center justify-center">
+                  <svg className="w-5 h-5" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M16 4L27 10.5V21.5L16 28L5 21.5V10.5L16 4Z" stroke="#C9A45C" strokeWidth="2" />
+                    <path d="M16 10L22 21H10L16 10Z" fill="#145C42" />
+                  </svg>
+                </div>
+              )}
               <div>
                 <span className="font-heading font-bold text-xl tracking-tight block leading-none">ASOFASO</span>
                 <span className="text-[11px] text-white/75">A.SO.FA.SO.</span>

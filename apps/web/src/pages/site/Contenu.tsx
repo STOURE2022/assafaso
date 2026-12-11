@@ -642,8 +642,162 @@ function OngletActualites({ peutEcrire }: { peutEcrire: boolean }) {
   );
 }
 
+interface ParametresSite {
+  photoAccueilCheminR2: string | null;
+  logoCheminR2: string | null;
+}
+
+function BlocImageParametre({
+  peutEcrire,
+  champ,
+  texteAide,
+  texteVide,
+  texteSupprimer,
+  valeur,
+  onChange,
+  formeRonde = false,
+}: {
+  peutEcrire: boolean;
+  champ: "photoAccueilCheminR2" | "logoCheminR2";
+  texteAide: string;
+  texteVide: string;
+  texteSupprimer: string;
+  valeur: string | null;
+  onChange: (chemin: string | null) => void;
+  formeRonde?: boolean;
+}) {
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [apercu, setApercu] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const [enregistre, setEnregistre] = useState(false);
+
+  function choisirFichier(f: File | null) {
+    setFichier(f);
+    setApercu(f ? URL.createObjectURL(f) : null);
+    setEnregistre(false);
+  }
+
+  async function enregistrer() {
+    if (!fichier) return;
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const chemin = await uploaderPhoto(fichier);
+      await api("/site/parametres", { method: "PUT", body: JSON.stringify({ [champ]: chemin }) });
+      onChange(chemin);
+      setEnregistre(true);
+      choisirFichier(null);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  async function supprimer() {
+    if (!confirm(texteSupprimer)) return;
+    try {
+      await api("/site/parametres", { method: "PUT", body: JSON.stringify({ [champ]: null }) });
+      onChange(null);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
+    }
+  }
+
+  const classeImage = `w-32 h-32 object-cover ${formeRonde ? "rounded-full" : "rounded-2xl"}`;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-[var(--color-text-muted)] m-0">{texteAide}</p>
+      <ErreurLigne erreur={erreur} />
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col sm:flex-row gap-5">
+        <div className="flex flex-col items-center gap-2 flex-none">
+          {apercu || valeur ? (
+            <img src={apercu ?? urlMedia(valeur!)} alt="Aperçu" className={classeImage} />
+          ) : (
+            <div
+              className={`w-32 h-32 ${formeRonde ? "rounded-full" : "rounded-2xl"} bg-[var(--color-surface-2)] border border-dashed border-[var(--color-border)] flex items-center justify-center text-xs text-[var(--color-text-muted)] text-center px-2`}
+            >
+              {texteVide}
+            </div>
+          )}
+          {peutEcrire && (
+            <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+              Choisir une image
+              <input type="file" accept="image/*" onChange={(e) => choisirFichier(e.target.files?.[0] ?? null)} className="hidden" />
+            </label>
+          )}
+        </div>
+        {peutEcrire && (
+          <div className="flex-1 flex flex-col justify-end gap-2">
+            {enregistre && <div className="text-xs text-[var(--color-success)] font-bold">Mis à jour.</div>}
+            <div className="flex gap-2">
+              <Button onClick={enregistrer} disabled={!fichier || enCours}>
+                {enCours ? "Envoi…" : "Enregistrer"}
+              </Button>
+              {valeur && (
+                <Button variante="secondaire" onClick={supprimer}>
+                  Retirer
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OngletAccueil({ peutEcrire }: { peutEcrire: boolean }) {
+  const [parametres, setParametres] = useState<ParametresSite | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  function charger() {
+    api<ParametresSite>("/site/parametres")
+      .then(setParametres)
+      .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }
+  useEffect(charger, []);
+
+  if (!parametres) {
+    return erreur ? <ErreurLigne erreur={erreur} /> : <div className="text-sm text-[var(--color-text-muted)]">Chargement…</div>;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <ErreurLigne erreur={erreur} />
+      <div>
+        <h2 className="text-base font-extrabold m-0 mb-2">🖼️ Logo de l&apos;association</h2>
+        <BlocImageParametre
+          peutEcrire={peutEcrire}
+          champ="logoCheminR2"
+          texteAide="Utilisé à la fois sur le site public (en-tête, pied de page) et sur la plateforme de gestion (en-tête, écrans de connexion). Sans logo, le badge « A » par défaut reste affiché."
+          texteVide="Aucun logo"
+          texteSupprimer="Retirer le logo et revenir au badge « A » par défaut ?"
+          valeur={parametres.logoCheminR2}
+          onChange={(chemin) => setParametres((p) => (p ? { ...p, logoCheminR2: chemin } : p))}
+          formeRonde
+        />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold m-0 mb-2">🏞️ Photo de la page d&apos;accueil</h2>
+        <BlocImageParametre
+          peutEcrire={peutEcrire}
+          champ="photoAccueilCheminR2"
+          texteAide="Photo affichée dans l'encart vert de la page d'accueil du site public. Sans photo, un encart par défaut s'affiche."
+          texteVide="Aucune photo"
+          texteSupprimer="Retirer la photo d'accueil et revenir à l'encart par défaut ?"
+          valeur={parametres.photoAccueilCheminR2}
+          onChange={(chemin) => setParametres((p) => (p ? { ...p, photoAccueilCheminR2: chemin } : p))}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function Contenu({ utilisateur }: { utilisateur: Utilisateur }) {
-  const [onglet, setOnglet] = useState<"missions" | "realisations" | "actualites">("missions");
+  const [onglet, setOnglet] = useState<"accueil" | "missions" | "realisations" | "actualites">("missions");
   const peutEcrire = utilisateur.role === "admin_web" || utilisateur.role === "Administrateur";
 
   return (
@@ -651,14 +805,16 @@ export function Contenu({ utilisateur }: { utilisateur: Utilisateur }) {
       <div>
         <h1 className="text-2xl font-extrabold m-0">📰 Contenu du site</h1>
         <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-lg">
-          Missions, réalisations et actualités affichées sur le site public ASOFASO.
+          Page d&apos;accueil, missions, réalisations et actualités affichées sur le site public ASOFASO.
         </p>
       </div>
       <div className="flex gap-2 flex-wrap">
+        <Onglet titre="🏠 Page d'accueil" actif={onglet === "accueil"} onClick={() => setOnglet("accueil")} />
         <Onglet titre="🎯 Missions" actif={onglet === "missions"} onClick={() => setOnglet("missions")} />
         <Onglet titre="🏆 Réalisations" actif={onglet === "realisations"} onClick={() => setOnglet("realisations")} />
         <Onglet titre="📣 Actualités" actif={onglet === "actualites"} onClick={() => setOnglet("actualites")} />
       </div>
+      {onglet === "accueil" && <OngletAccueil peutEcrire={peutEcrire} />}
       {onglet === "missions" && <OngletMissions peutEcrire={peutEcrire} />}
       {onglet === "realisations" && <OngletRealisations peutEcrire={peutEcrire} />}
       {onglet === "actualites" && <OngletActualites peutEcrire={peutEcrire} />}

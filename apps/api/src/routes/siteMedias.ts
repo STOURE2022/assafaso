@@ -34,6 +34,9 @@ siteMediasRouter.get("/:chemin", async (c) => {
   const objet = await c.env.MEDIAS_SITE.get(chemin);
   if (!objet) return c.json({ erreur: "Média introuvable." }, 404);
 
+  // Le CORP "cross-origin" (nécessaire pour que le site public, sur une autre
+  // origine, puisse afficher ces images en <img>) est posé par le middleware
+  // dédié dans apps/api/src/index.ts, avant le secureHeaders() global.
   return new Response(objet.body as unknown as BodyInit, {
     headers: {
       "Content-Type": objet.httpMetadata?.contentType || "application/octet-stream",

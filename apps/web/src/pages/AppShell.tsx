@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { domainesVisibles, LIBELLES_ROLES } from "@asofaso/shared";
 import { NotificationBell } from "../components/NotificationBell";
 import { useServiceWorkerUpdate } from "../hooks/useServiceWorkerUpdate";
 import { useNavCompteurs, type NavCompteurs } from "../hooks/useNavCompteurs";
+import { urlLogo, useLogoSite } from "../hooks/useLogoSite";
 import type { Utilisateur } from "../hooks/useSession";
 
 function cheminDomaine(cle: string): string | null {
@@ -31,6 +33,8 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
   const domaines = domainesVisibles(utilisateur.role);
   const { disponible: majDisponible, actualiser } = useServiceWorkerUpdate();
   const compteurs = useNavCompteurs();
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  const logoCheminR2 = useLogoSite();
 
   async function deconnexion() {
     await onDeconnexion();
@@ -52,7 +56,18 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
       )}
       <header className="flex items-center justify-between gap-4 px-6 py-3 border-b border-[var(--color-border)] bg-[var(--color-surface)] flex-wrap">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-extrabold text-sm">A</div>
+          <button
+            onClick={() => setMenuOuvert((v) => !v)}
+            className="md:hidden flex-none w-8 h-8 rounded-lg border border-[var(--color-border)] bg-transparent text-[var(--color-text)] cursor-pointer"
+            aria-label="Ouvrir ou fermer la navigation"
+          >
+            ☰
+          </button>
+          {logoCheminR2 ? (
+            <img src={urlLogo(logoCheminR2)} alt="ASOFASO" className="w-8 h-8 rounded-lg object-cover" />
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-extrabold text-sm">A</div>
+          )}
           <div className="font-extrabold">ASOFASO</div>
         </div>
         <div className="flex items-center gap-4">
@@ -60,7 +75,7 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
             Aide
           </NavLink>
           <NotificationBell />
-          <span className="text-sm text-[var(--color-text-muted)]">
+          <span className="hidden sm:inline text-sm text-[var(--color-text-muted)]">
             {utilisateur.nom} · {LIBELLES_ROLES[utilisateur.role]}
           </span>
           <button onClick={deconnexion} className="text-sm text-[var(--color-text-muted)] bg-transparent border-none cursor-pointer">
@@ -69,8 +84,11 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
         </div>
       </header>
 
-      <div className="flex flex-wrap flex-1">
-        <nav className="w-60 flex-none border-r border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex flex-col gap-0.5">
+      <div className="flex flex-col md:flex-row flex-1">
+        <nav
+          onClick={() => setMenuOuvert(false)}
+          className={`${menuOuvert ? "flex" : "hidden"} md:flex w-full md:w-60 md:flex-none border-b md:border-b-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex-col gap-0.5`}
+        >
           <div className="text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide px-3 py-1.5">
             Navigation — {LIBELLES_ROLES[utilisateur.role]}
           </div>

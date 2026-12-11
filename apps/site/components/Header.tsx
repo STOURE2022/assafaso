@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarClock, HeartHandshake, Menu, X } from "lucide-react";
-import { formatDatePermanence, prochainePermanence } from "../lib/permanence";
+import { HeartHandshake, Menu, UserRound, X } from "lucide-react";
+import { obtenirLogo, urlMedia } from "../services/api";
+
+const URL_ADMIN = process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:5173";
 
 const LIENS = [
   { href: "/", libelle: "Accueil" },
@@ -16,7 +18,10 @@ const LIENS = [
   { href: "/contact", libelle: "Contact" },
 ];
 
-function Logo() {
+function Logo({ logoCheminR2 }: { logoCheminR2: string | null }) {
+  if (logoCheminR2) {
+    return <img src={urlMedia(logoCheminR2)} alt="ASOFASO" className="w-11 h-11 rounded-xl object-cover shrink-0" />;
+  }
   return (
     <div className="w-11 h-11 rounded-xl bg-brand-deep flex items-center justify-center shadow-subtle group-hover:bg-brand-secondary transition-colors shrink-0">
       <svg className="w-6 h-6" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -32,10 +37,12 @@ export function Header() {
   const pathname = usePathname();
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [replie, setReplie] = useState(false);
-  const [permanence, setPermanence] = useState<string | null>(null);
+  const [logoCheminR2, setLogoCheminR2] = useState<string | null>(null);
 
   useEffect(() => {
-    setPermanence(formatDatePermanence(prochainePermanence()));
+    obtenirLogo()
+      .then(setLogoCheminR2)
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -49,24 +56,23 @@ export function Header() {
   return (
     <>
       <div className="bg-brand-dark text-white/90 text-xs border-b border-brand-gold/25">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-brand-gold shrink-0" />
-            <span className="font-medium">Association de Solidarité Familiale Soutra (A.SO.FA.SO.) · But non lucratif</span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-end gap-2">
+          <div className="flex items-center gap-3">
+            <a
+              href={`${URL_ADMIN}/connexion`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-brand-gold/30 hover:bg-white/20 transition no-underline text-white/90 shrink-0"
+            >
+              <UserRound className="w-3.5 h-3.5 text-brand-gold" />
+              <span>Espace membres</span>
+            </a>
           </div>
-          <Link href="/contact" className="hidden sm:inline-flex items-center gap-1.5 hover:text-brand-gold transition no-underline text-white/90">
-            <CalendarClock className="w-3.5 h-3.5 text-brand-gold" />
-            <span>
-              Prochaine permanence : <strong className="font-semibold text-white">{permanence ?? "…"}</strong> (09h–18h)
-            </span>
-          </Link>
         </div>
       </div>
 
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-brand-beige transition-all duration-300">
         <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-all duration-300 ${replie ? "h-16" : "h-20"}`}>
           <Link href="/" className="flex items-center gap-3.5 group focus:outline-none no-underline">
-            <Logo />
+            <Logo logoCheminR2={logoCheminR2} />
             <div className="flex flex-col">
               <span className="font-heading font-bold text-xl text-brand-deep tracking-tight leading-none">ASOFASO</span>
               <span className="text-[11px] font-medium text-brand-text/80 tracking-wide mt-1">Solidarité Familiale Soutra</span>
