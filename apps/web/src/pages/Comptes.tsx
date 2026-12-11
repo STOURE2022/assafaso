@@ -67,6 +67,7 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
   const [statut, setStatut] = useState("tous");
   const [formule, setFormule] = useState("tous");
   const [niveau, setNiveau] = useState("tous");
+  const [fraisAdhesionARegler, setFraisAdhesionARegler] = useState(false);
   const [vue, setVue] = useState<"tableau" | "cartes">("tableau");
   const [page, setPage] = useState(1);
   const [exportEnCours, setExportEnCours] = useState(false);
@@ -74,10 +75,12 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
   const peutEcrire = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
   const peutExporter = utilisateur.role !== "LectureSeule";
 
+  const statutPaiement = fraisAdhesionARegler ? "adhesion_a_regler" : "tous";
+
   async function exporter(format: "csv" | "excel") {
     setExportEnCours(true);
     try {
-      const params = new URLSearchParams({ recherche, statut, formule, niveau });
+      const params = new URLSearchParams({ recherche, statut, formule, niveau, statutPaiement });
       const reponse = await api<{ resultats: Record<string, unknown>[] }>(`/exports/comptes?${params}`);
       const options = {
         nomFichier: `comptes.${format === "csv" ? "csv" : "xlsx"}`,
@@ -85,7 +88,7 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
         colonnes: COLONNES_EXPORT,
         lignes: reponse.resultats,
         typeAudit: "comptes",
-        filtres: { recherche, statut, formule, niveau },
+        filtres: { recherche, statut, formule, niveau, statutPaiement },
       };
       if (format === "csv") await exporterCSV(options);
       else await exporterExcel(options);
@@ -97,11 +100,11 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
   }
 
   useEffect(() => {
-    const params = new URLSearchParams({ recherche, statut, formule, niveau, page: String(page), taille: "25" });
+    const params = new URLSearchParams({ recherche, statut, formule, niveau, statutPaiement, page: String(page), taille: "25" });
     api<ReponseListe>(`/comptes?${params}`)
       .then(setDonnees)
       .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
-  }, [recherche, statut, formule, niveau, page]);
+  }, [recherche, statut, formule, niveau, statutPaiement, page]);
 
   const totalPages = donnees ? Math.max(1, Math.ceil(donnees.total / donnees.taille)) : 1;
 
@@ -210,6 +213,19 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
           <option value="3">Niveau 3</option>
           <option value="4">Niveau 4</option>
         </select>
+        <button
+          onClick={() => {
+            setPage(1);
+            setFraisAdhesionARegler((v) => !v);
+          }}
+          className={`text-sm rounded-lg border px-3 py-2 font-semibold ${
+            fraisAdhesionARegler
+              ? "bg-[var(--color-warning)] text-white border-[var(--color-warning)]"
+              : "border-[var(--color-border)]"
+          }`}
+        >
+          ▲ Frais d'adhésion à régler
+        </button>
         <div className="hidden sm:flex gap-1.5 ml-auto" title="Sur téléphone, l'affichage en cartes est toujours utilisé.">
           <button
             onClick={() => setVue("tableau")}

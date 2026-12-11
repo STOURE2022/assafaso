@@ -66,6 +66,7 @@ exportsRouter.get("/comptes", async (c) => {
   const statutFiltre = c.req.query("statut") ?? "tous";
   const formuleFiltre = c.req.query("formule") ?? "tous";
   const niveauFiltre = c.req.query("niveau") ?? "tous";
+  const statutPaiementFiltre = c.req.query("statutPaiement") ?? "tous";
 
   const db = createDb(c.env.DB);
   const lignesComptes = await db.select().from(comptesTable);
@@ -98,6 +99,7 @@ exportsRouter.get("/comptes", async (c) => {
   if (statutFiltre === "clos") resultats = resultats.filter((r) => r.compte.statut !== "Actif");
   if (formuleFiltre !== "tous") resultats = resultats.filter((r) => r.compte.formule === formuleFiltre);
   if (niveauFiltre !== "tous") resultats = resultats.filter((r) => String(r.detail.niveau) === niveauFiltre);
+  if (statutPaiementFiltre !== "tous") resultats = resultats.filter((r) => r.detail.statut === statutPaiementFiltre);
 
   const sortie = resultats.map((r) =>
     masquerContactsExport(

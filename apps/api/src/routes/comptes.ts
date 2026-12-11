@@ -56,6 +56,7 @@ comptesRouter.get("/", async (c) => {
   const statutFiltre = c.req.query("statut") ?? "tous";
   const formuleFiltre = c.req.query("formule") ?? "tous";
   const niveauFiltre = c.req.query("niveau") ?? "tous";
+  const statutPaiementFiltre = c.req.query("statutPaiement") ?? "tous";
   const page = Math.max(1, Number(c.req.query("page") ?? "1"));
   const taille = Math.min(100, Math.max(1, Number(c.req.query("taille") ?? "25")));
 
@@ -89,6 +90,7 @@ comptesRouter.get("/", async (c) => {
   if (statutFiltre === "clos") resultats = resultats.filter((r) => r.compte.statut !== "Actif");
   if (formuleFiltre !== "tous") resultats = resultats.filter((r) => r.compte.formule === formuleFiltre);
   if (niveauFiltre !== "tous") resultats = resultats.filter((r) => String(r.detail.niveau) === niveauFiltre);
+  if (statutPaiementFiltre !== "tous") resultats = resultats.filter((r) => r.detail.statut === statutPaiementFiltre);
 
   const total = resultats.length;
   const page_resultats = resultats.slice((page - 1) * taille, page * taille).map((r) =>
