@@ -111,25 +111,35 @@ export function Comptes({ utilisateur }: { utilisateur: Utilisateur }) {
         <div>
           <h1 className="text-2xl font-extrabold m-0">Comptes</h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">{donnees?.total ?? "…"} compte(s)</p>
-          <div className="flex gap-3 mt-2 flex-wrap text-sm font-semibold">
-            {utilisateur.role !== "LectureSeule" && <Link to="/listing-adherents">Listing des adhérents</Link>}
+          <div className="flex gap-2 mt-2 flex-wrap">
+            {utilisateur.role !== "LectureSeule" && (
+              <Link to="/listing-adherents">
+                <Button variante="secondaire">Listing des adhérents</Button>
+              </Link>
+            )}
             {["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role) && (
               <>
-                <Link to="/grille-mensuelle">Grille mensuelle</Link>
-                <Link to="/rapport-retards">Rapport des retards</Link>
+                <Link to="/grille-mensuelle">
+                  <Button variante="secondaire">Grille mensuelle</Button>
+                </Link>
+                <Link to="/rapport-retards">
+                  <Button variante="secondaire">Rapport des retards</Button>
+                </Link>
               </>
             )}
             {(utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier") && (
-              <Link to="/comptes-adherents">Accès espace adhérent</Link>
+              <Link to="/comptes-adherents">
+                <Button variante="secondaire">Accès espace adhérent</Button>
+              </Link>
+            )}
+            {(utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier") && (
+              <Link to="/rapport-import">
+                <Button variante="secondaire">Rapport d'import</Button>
+              </Link>
             )}
           </div>
         </div>
         <div className="flex gap-2">
-          {(utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier") && (
-            <Link to="/rapport-import" className="text-sm font-semibold self-center">
-              Rapport d'import
-            </Link>
-          )}
           {peutExporter && (
             <>
               <Button variante="secondaire" onClick={() => exporter("csv")} disabled={exportEnCours}>

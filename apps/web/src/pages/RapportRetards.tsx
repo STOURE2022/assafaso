@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { BadgeNiveau } from "../components/ui/BadgeNiveau";
 import { Button } from "../components/ui/Button";
@@ -43,6 +43,7 @@ function euros(centimes: number): string {
 }
 
 export function RapportRetards() {
+  const navigate = useNavigate();
   const [donnees, setDonnees] = useState<{ moisRef: string; enRetard: LigneRetard[]; closAvecSolde: LigneClos[] } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [niveauFiltre, setNiveauFiltre] = useState("tous");
@@ -71,6 +72,10 @@ export function RapportRetards() {
 
   return (
     <div className="max-w-5xl flex flex-col gap-5">
+      <button onClick={() => navigate("/comptes")} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
+        ← Retour aux comptes
+      </button>
+
       <div className="flex justify-between items-start gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-extrabold m-0">Rapport des retards</h1>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
@@ -38,6 +39,7 @@ function badgeStatut(statut: string): "succes" | "neutre" {
 }
 
 export function ListingAdherents() {
+  const navigate = useNavigate();
   const [personnes, setPersonnes] = useState<Personne[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
@@ -74,6 +76,10 @@ export function ListingAdherents() {
 
   return (
     <div className="max-w-5xl flex flex-col gap-5">
+      <button onClick={() => navigate("/comptes")} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
+        ← Retour aux comptes
+      </button>
+
       <div className="flex justify-between items-start gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-extrabold m-0">Listing des adhérents</h1>

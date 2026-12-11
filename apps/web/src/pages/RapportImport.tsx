@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { api, ApiError } from "../lib/api";
@@ -72,6 +73,7 @@ const LIBELLES_TYPE_ANOMALIE: Record<string, string> = {
 };
 
 export function RapportImport() {
+  const navigate = useNavigate();
   const [rapport, setRapport] = useState<Rapport | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [filtreType, setFiltreType] = useState<string>("tous");
@@ -90,6 +92,10 @@ export function RapportImport() {
 
   return (
     <div className="max-w-4xl flex flex-col gap-6">
+      <button onClick={() => navigate("/comptes")} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
+        ← Retour aux comptes
+      </button>
+
       <div>
         <h1 className="text-2xl font-extrabold m-0">Rapport d'import</h1>
         <p className="text-sm text-[var(--color-text-muted)] mt-1">

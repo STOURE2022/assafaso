@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
 import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
@@ -29,6 +30,7 @@ function colonnesExport(): ColonneExport[] {
 }
 
 export function GrilleMensuelle() {
+  const navigate = useNavigate();
   const [annee, setAnnee] = useState(new Date().getFullYear());
   const [donnees, setDonnees] = useState<{ resultats: LigneGrille[] } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -59,6 +61,10 @@ export function GrilleMensuelle() {
 
   return (
     <div className="max-w-6xl flex flex-col gap-5">
+      <button onClick={() => navigate("/comptes")} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
+        ← Retour aux comptes
+      </button>
+
       <div className="flex justify-between items-start gap-4 flex-wrap">
         <h1 className="text-2xl font-extrabold m-0">Grille mensuelle</h1>
         <div className="flex gap-2 items-center flex-wrap">
