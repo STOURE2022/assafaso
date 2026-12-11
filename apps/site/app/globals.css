@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-deep: #145c42;
+  --color-brand-dark: #0e4430;
+  --color-brand-secondary: #23845b;
+  --color-brand-beige: #f7f5ef;
+  --color-brand-cream: #efece3;
+  --color-brand-gold: #c9a45c;
+  --color-brand-text: #555555;
+  --color-brand-ink: #1a2621;
+
+  --font-editorial: var(--font-fraunces), Georgia, serif;
+  --font-heading: var(--font-jakarta), sans-serif;
+  --font-sans: var(--font-inter), sans-serif;
+
+  --shadow-subtle: 0 2px 12px rgba(20, 92, 66, 0.04);
+  --shadow-card: 0 10px 30px -8px rgba(20, 92, 66, 0.08);
+  --shadow-lift: 0 18px 40px -12px rgba(20, 92, 66, 0.14);
+}
+
+body {
+  background: var(--color-brand-beige);
+  color: var(--color-brand-text);
+}
+
+/* Apparition douce au défilement (voir hooks/useReveal.ts) */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Motif géométrique discret pour les encarts d'engagement */
+.pattern-subtle {
+  background-image: radial-gradient(rgba(201, 164, 92, 0.15) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Brillance discrète au survol des boutons principaux */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  transition: left 0.65s ease;
+}
+.btn-sheen:hover::after {
+  left: 140%;
+}

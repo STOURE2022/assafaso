@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { PermanenceCard } from "../../components/PermanenceCard";
+import { ContactForm } from "../../components/ContactForm";
+
+export const metadata: Metadata = { title: "Contact" };
+
+export default function Contact() {
+  return (
+    <div>
+      <div className="bg-brand-beige py-10 sm:py-14 border-b border-brand-gold/20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-secondary">Proximité &amp; accueil</span>
+          <h1 className="font-editorial font-semibold text-3xl sm:text-5xl text-brand-deep">Contacter ASOFASO</h1>
+          <p className="text-base text-brand-text max-w-2xl leading-relaxed">
+            Retrouvez les coordonnées officielles de l&apos;association à Noisiel ainsi que les horaires de permanence mensuelle.
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white py-12 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <div className="lg:col-span-5 space-y-6">
+              <div className="rounded-2xl bg-brand-beige/70 p-6 sm:p-7 border border-brand-cream space-y-5">
+                <h2 className="font-editorial font-semibold text-2xl text-brand-deep">Coordonnées officielles</h2>
+                <ul className="space-y-4 text-sm text-brand-text">
+                  <li className="flex items-start gap-3">
+                    <MapPin className="w-5 h-5 text-brand-secondary shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-heading font-semibold text-brand-deep">Adresse du siège</p>
+                      <p>3 Cours de Luzard, Noisiel, FRANCE<br /><span className="text-xs text-brand-text/80">(Chez M. TRAORE)</span></p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <Phone className="w-5 h-5 text-brand-secondary shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-heading font-semibold text-brand-deep">Téléphones officiels</p>
+                      <p><a href="tel:+33754205161" className="hover:text-brand-deep underline">+33 7 54 20 51 61</a></p>
+                      <p><a href="tel:+33666315340" className="hover:text-brand-deep underline">+33 6 66 31 53 40</a></p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <Mail className="w-5 h-5 text-brand-secondary shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-heading font-semibold text-brand-deep">Courrier électronique</p>
+                      <p><a href="mailto:soutraasofaso@gmail.com" className="hover:text-brand-deep underline">soutraasofaso@gmail.com</a></p>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <Clock className="w-5 h-5 text-brand-secondary shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-heading font-semibold text-brand-deep">Horaires de permanence</p>
+                      <p>Ouvert le dernier samedi du mois, de <strong>09h à 18h</strong>.</p>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+
+              <PermanenceCard />
+            </div>
+
+            <div className="lg:col-span-7">
+              <ContactForm />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

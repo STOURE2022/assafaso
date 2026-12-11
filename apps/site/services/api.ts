@@ -1,0 +1,77 @@
+import type { Actualite, ContactWhatsapp, DemandeAdhesion, Dirigeant, Mission, Realisation } from "../types/site";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
+
+/**
+ * Appel public, sans session : le site vitrine ne consomme que les routes
+ * `/api/site/*` ouvertes en lecture seule (voir apps/api/src/routes). Jamais
+ * de `credentials: "include"` ici, contrairement à apps/web.
+ */
+async function api<T>(path: string, options: RequestInit = {}, revalidateSeconds = 300): Promise<T> {
+  const reponse = await fetch(`${BASE_URL}/api/site${path}`, {
+    headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
+    next: { revalidate: revalidateSeconds },
+    ...options,
+  });
+  const donnees = await reponse.json().catch(() => ({}));
+  if (!reponse.ok) {
+    const message = typeof (donnees as { erreur?: string }).erreur === "string" ? (donnees as { erreur: string }).erreur : "Une erreur est survenue.";
+    throw new ApiError(reponse.status, message);
+  }
+  return donnees as T;
+}
+
+export function urlMedia(chemin: string): string {
+  return `${BASE_URL}/api/site/medias/${chemin}`;
+}
+
+export async function listerDirigeants(): Promise<Dirigeant[]> {
+  const { resultats } = await api<{ resultats: Dirigeant[] }>("/dirigeants");
+  return resultats;
+}
+
+export async function listerMissions(): Promise<Mission[]> {
+  const { resultats } = await api<{ resultats: Mission[] }>("/missions");
+  return resultats;
+}
+
+export async function listerRealisations(): Promise<Realisation[]> {
+  const { resultats } = await api<{ resultats: Realisation[] }>("/realisations");
+  return resultats;
+}
+
+export async function listerActualites(): Promise<Actualite[]> {
+  const { resultats } = await api<{ resultats: Actualite[] }>("/actualites");
+  return resultats;
+}
+
+export async function obtenirActualite(slug: string): Promise<Actualite | null> {
+  try {
+    return await api<Actualite>(`/actualites/${slug}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export async function listerContactsWhatsapp(): Promise<ContactWhatsapp[]> {
+  const { resultats } = await api<{ resultats: ContactWhatsapp[] }>("/contacts-whatsapp");
+  return resultats;
+}
+
+export async function soumettreDemandeAdhesion(demande: DemandeAdhesion): Promise<void> {
+  await api("/demandes-adhesion", { method: "POST", body: JSON.stringify(demande) }, 0);
+}
+
+export function lienWhatsapp(contact: ContactWhatsapp): string {
+  const message = contact.messagePrerempli ?? "Bonjour, je souhaite obtenir des informations concernant mon adhésion à l'association ASOFASO.";
+  return `https://wa.me/${contact.numero}?text=${encodeURIComponent(message)}`;
+}
