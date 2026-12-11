@@ -90,7 +90,7 @@ relancesRouter.get("/a-faire", async (c) => {
       niveau,
       resteTotal: detail.resteTotal,
       canalPrefere: ligne.canalPrefere,
-      telephone: ligne.telephone,
+      telephone: ligne.telephone ?? ligne.telephone2 ?? ligne.telephone3 ?? ligne.telephone4,
       email: ligne.email,
       message,
       derniereRelance: derniereRelance?.toISOString() ?? null,

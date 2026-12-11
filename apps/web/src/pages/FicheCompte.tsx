@@ -58,12 +58,23 @@ interface FicheCompteData {
   finCotisation: string | null;
   fraisAdhesionDus: number;
   telephone: string | null;
+  telephone2: string | null;
+  telephone3: string | null;
+  telephone4: string | null;
   email: string | null;
   canalPrefere: string | null;
   consentementService: boolean;
   consentementAnnonces: boolean;
   remarque: string | null;
-  demandeCoordonneesEnAttente: { id: number; telephone: string | null; email: string | null; creeLe: string } | null;
+  demandeCoordonneesEnAttente: {
+    id: number;
+    telephone: string | null;
+    telephone2: string | null;
+    telephone3: string | null;
+    telephone4: string | null;
+    email: string | null;
+    creeLe: string;
+  } | null;
   detail: Detail;
   personnes: Personne[];
   paiements: PaiementLigne[];
@@ -642,7 +653,16 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
           <div className="mb-3.5 p-3.5 rounded-xl bg-[var(--color-warning-bg)] flex flex-col gap-2">
             <div className="text-sm font-bold text-[var(--color-warning)]">Demande de modification de coordonnées</div>
             <div className="text-sm">
-              {donnees.demandeCoordonneesEnAttente.telephone && <div>Téléphone proposé : {donnees.demandeCoordonneesEnAttente.telephone}</div>}
+              {[
+                donnees.demandeCoordonneesEnAttente.telephone,
+                donnees.demandeCoordonneesEnAttente.telephone2,
+                donnees.demandeCoordonneesEnAttente.telephone3,
+                donnees.demandeCoordonneesEnAttente.telephone4,
+              ]
+                .filter(Boolean)
+                .map((tel, i) => (
+                  <div key={i}>{i === 0 ? "Téléphone proposé" : `Téléphone ${i + 1} proposé`} : {tel}</div>
+                ))}
               {donnees.demandeCoordonneesEnAttente.email && <div>E-mail proposé : {donnees.demandeCoordonneesEnAttente.email}</div>}
             </div>
             {peutEcrire && !refusCoordonneesOuvert && (
@@ -679,8 +699,10 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
         )}
         {!editionCoordonnees ? (
           <dl className="grid grid-cols-[160px_1fr] gap-y-2.5 gap-x-4 text-sm">
-            <dt className="text-[var(--color-text-muted)]">Téléphone</dt>
-            <dd className="font-semibold m-0">{donnees.telephone ?? "—"}</dd>
+            <dt className="text-[var(--color-text-muted)]">Téléphone(s)</dt>
+            <dd className="font-semibold m-0">
+              {[donnees.telephone, donnees.telephone2, donnees.telephone3, donnees.telephone4].filter(Boolean).join(" · ") || "—"}
+            </dd>
             <dt className="text-[var(--color-text-muted)]">E-mail</dt>
             <dd className="font-semibold m-0">{donnees.email ?? "—"}</dd>
             <dt className="text-[var(--color-text-muted)]">Canal préféré</dt>
@@ -696,6 +718,21 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
               label="Téléphone"
               value={brouillon.telephone ?? ""}
               onChange={(e) => setBrouillon((b) => ({ ...b, telephone: e.target.value }))}
+            />
+            <Input
+              label="Téléphone 2 (facultatif)"
+              value={brouillon.telephone2 ?? ""}
+              onChange={(e) => setBrouillon((b) => ({ ...b, telephone2: e.target.value }))}
+            />
+            <Input
+              label="Téléphone 3 (facultatif)"
+              value={brouillon.telephone3 ?? ""}
+              onChange={(e) => setBrouillon((b) => ({ ...b, telephone3: e.target.value }))}
+            />
+            <Input
+              label="Téléphone 4 (facultatif)"
+              value={brouillon.telephone4 ?? ""}
+              onChange={(e) => setBrouillon((b) => ({ ...b, telephone4: e.target.value }))}
             />
             <Input label="E-mail" value={brouillon.email ?? ""} onChange={(e) => setBrouillon((b) => ({ ...b, email: e.target.value }))} />
             <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">

@@ -226,16 +226,26 @@ membre.post("/coordonnees/demander", async (c) => {
   const session = c.get("membre");
   if (!session) return c.json({ erreur: "Connexion requise." }, 401);
 
-  const body = await c.req.json<{ telephone?: string; email?: string }>().catch(() => ({}) as Record<string, never>);
+  const body = await c.req
+    .json<{ telephone?: string; telephone2?: string; telephone3?: string; telephone4?: string; email?: string }>()
+    .catch(() => ({}) as Record<string, never>);
   const telephone = body.telephone?.trim() || null;
+  const telephone2 = body.telephone2?.trim() || null;
+  const telephone3 = body.telephone3?.trim() || null;
+  const telephone4 = body.telephone4?.trim() || null;
   const email = body.email?.trim() || null;
-  if (!telephone && !email) return c.json({ erreur: "Indiquez au moins un téléphone ou un e-mail." }, 400);
+  if (!telephone && !telephone2 && !telephone3 && !telephone4 && !email) {
+    return c.json({ erreur: "Indiquez au moins un téléphone ou un e-mail." }, 400);
+  }
 
   const db = createDb(c.env.DB);
   const maintenant = new Date().toISOString();
   await db.insert(demandesCoordonnees).values({
     compteNumero: session.compteNumero,
     telephone,
+    telephone2,
+    telephone3,
+    telephone4,
     email,
     statut: "EnAttente",
     creeLe: maintenant,
@@ -245,12 +255,13 @@ membre.post("/coordonnees/demander", async (c) => {
     utilisateurId: null,
     action: "membre.demande_coordonnees",
     cible: `compte:${session.compteNumero}`,
-    details: { telephone, email },
+    details: { telephone, telephone2, telephone3, telephone4, email },
   });
 
+  const numerosProposes = [telephone, telephone2, telephone3, telephone4].filter(Boolean);
   await notifierRole(db, "demande_coordonnees", {
     titre: "Nouvelle demande de modification de coordonnées",
-    message: `Compte N° ${session.compteNumero} propose${telephone ? ` téléphone ${telephone}` : ""}${telephone && email ? " et" : ""}${email ? ` e-mail ${email}` : ""}.`,
+    message: `Compte N° ${session.compteNumero} propose${numerosProposes.length ? ` ${numerosProposes.length} numéro(s) de téléphone` : ""}${numerosProposes.length && email ? " et" : ""}${email ? ` e-mail ${email}` : ""}.`,
     lien: `/comptes/${session.compteNumero}`,
   });
 
@@ -333,6 +344,9 @@ membre.get("/tableau-de-bord", async (c) => {
     .select({
       id: demandesCoordonnees.id,
       telephone: demandesCoordonnees.telephone,
+      telephone2: demandesCoordonnees.telephone2,
+      telephone3: demandesCoordonnees.telephone3,
+      telephone4: demandesCoordonnees.telephone4,
       email: demandesCoordonnees.email,
       statut: demandesCoordonnees.statut,
       motifRefus: demandesCoordonnees.motifRefus,
@@ -364,6 +378,9 @@ membre.get("/tableau-de-bord", async (c) => {
       debutCotisation: ligneCompte.debutCotisation,
       finCotisation: ligneCompte.finCotisation,
       telephone: ligneCompte.telephone,
+      telephone2: ligneCompte.telephone2,
+      telephone3: ligneCompte.telephone3,
+      telephone4: ligneCompte.telephone4,
       email: ligneCompte.email,
     },
     // Coordonnées de paiement de l'association (section 5.6) : jamais l'IBAN

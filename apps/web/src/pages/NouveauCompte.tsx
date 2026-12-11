@@ -15,6 +15,9 @@ export function NouveauCompte() {
     dateNaissanceTitulaire: "",
     fraisAdhesion: "",
     telephone: "",
+    telephone2: "",
+    telephone3: "",
+    telephone4: "",
     email: "",
   });
   const [erreur, setErreur] = useState<string | null>(null);
@@ -111,6 +114,9 @@ export function NouveauCompte() {
           onChange={(e) => setValeurs((v) => ({ ...v, fraisAdhesion: e.target.value }))}
         />
         <Input label="Téléphone" value={valeurs.telephone} onChange={(e) => setValeurs((v) => ({ ...v, telephone: e.target.value }))} />
+        <Input label="Téléphone 2 (facultatif)" value={valeurs.telephone2} onChange={(e) => setValeurs((v) => ({ ...v, telephone2: e.target.value }))} />
+        <Input label="Téléphone 3 (facultatif)" value={valeurs.telephone3} onChange={(e) => setValeurs((v) => ({ ...v, telephone3: e.target.value }))} />
+        <Input label="Téléphone 4 (facultatif)" value={valeurs.telephone4} onChange={(e) => setValeurs((v) => ({ ...v, telephone4: e.target.value }))} />
         <Input label="E-mail" type="email" value={valeurs.email} onChange={(e) => setValeurs((v) => ({ ...v, email: e.target.value }))} />
         <div className="flex gap-2 justify-end pt-2">
           <Button type="submit" disabled={enCours}>

@@ -15,6 +15,9 @@ const COLONNES_EXPORT: ColonneExport[] = [
   { cle: "statut", titre: "Statut" },
   { cle: "statutLabel", titre: "Statut de cotisation" },
   { cle: "telephone", titre: "Téléphone" },
+  { cle: "telephone2", titre: "Téléphone 2" },
+  { cle: "telephone3", titre: "Téléphone 3" },
+  { cle: "telephone4", titre: "Téléphone 4" },
   { cle: "resteTotal", titre: "Reste", type: "montant" },
 ];
 
@@ -25,6 +28,9 @@ interface LigneCompte {
   formule: "Famille" | "Individuel";
   statut: string;
   telephone: string | null;
+  telephone2: string | null;
+  telephone3: string | null;
+  telephone4: string | null;
   statutPaiement: string;
   statutLabel: string;
   niveau: number;

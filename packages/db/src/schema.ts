@@ -167,6 +167,9 @@ export const comptes = sqliteTable(
     // détecter un passage à un niveau supérieur sans notifier à chaque exécution.
     dernierNiveauNotifie: integer("dernier_niveau_notifie").notNull().default(0),
     telephone: text("telephone"),
+    telephone2: text("telephone2"),
+    telephone3: text("telephone3"),
+    telephone4: text("telephone4"),
     email: text("email"),
     canalPrefere: text("canal_prefere", { enum: ["WhatsApp", "E-mail", "SMS", "Telephone"] }),
     consentementService: integer("consentement_service", { mode: "boolean" }).notNull().default(true),
@@ -630,6 +633,9 @@ export const demandesCoordonnees = sqliteTable(
       .notNull()
       .references(() => comptes.numero, { onUpdate: "cascade" }),
     telephone: text("telephone"),
+    telephone2: text("telephone2"),
+    telephone3: text("telephone3"),
+    telephone4: text("telephone4"),
     email: text("email"),
     statut: text("statut", { enum: ["EnAttente", "Validee", "Refusee"] }).notNull().default("EnAttente"),
     motifRefus: text("motif_refus"),

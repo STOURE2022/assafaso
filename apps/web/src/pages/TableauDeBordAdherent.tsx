@@ -15,6 +15,9 @@ interface DemandePersonne {
 interface DemandeCoordonnees {
   id: number;
   telephone: string | null;
+  telephone2: string | null;
+  telephone3: string | null;
+  telephone4: string | null;
   email: string | null;
   statut: "EnAttente" | "Validee" | "Refusee";
   motifRefus: string | null;
@@ -41,6 +44,9 @@ interface DonneesAdherent {
     debutCotisation: string;
     finCotisation: string | null;
     telephone: string | null;
+    telephone2: string | null;
+    telephone3: string | null;
+    telephone4: string | null;
     email: string | null;
   };
   coordonneesPaiement: {
@@ -131,12 +137,17 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
 
   const [editionCoordonneesOuverte, setEditionCoordonneesOuverte] = useState(false);
   const [telephoneCoordonnees, setTelephoneCoordonnees] = useState("");
+  const [telephone2Coordonnees, setTelephone2Coordonnees] = useState("");
+  const [telephone3Coordonnees, setTelephone3Coordonnees] = useState("");
+  const [telephone4Coordonnees, setTelephone4Coordonnees] = useState("");
   const [emailCoordonnees, setEmailCoordonnees] = useState("");
   const [envoiCoordonneesEnCours, setEnvoiCoordonneesEnCours] = useState(false);
   const [erreurCoordonnees, setErreurCoordonnees] = useState<string | null>(null);
 
   async function envoyerDemandeCoordonnees() {
-    if (!telephoneCoordonnees.trim() && !emailCoordonnees.trim()) return;
+    if (![telephoneCoordonnees, telephone2Coordonnees, telephone3Coordonnees, telephone4Coordonnees].some((t) => t.trim()) && !emailCoordonnees.trim()) {
+      return;
+    }
     setEnvoiCoordonneesEnCours(true);
     setErreurCoordonnees(null);
     try {
@@ -144,11 +155,17 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
         method: "POST",
         body: JSON.stringify({
           telephone: telephoneCoordonnees.trim() || undefined,
+          telephone2: telephone2Coordonnees.trim() || undefined,
+          telephone3: telephone3Coordonnees.trim() || undefined,
+          telephone4: telephone4Coordonnees.trim() || undefined,
           email: emailCoordonnees.trim() || undefined,
         }),
       });
       setEditionCoordonneesOuverte(false);
       setTelephoneCoordonnees("");
+      setTelephone2Coordonnees("");
+      setTelephone3Coordonnees("");
+      setTelephone4Coordonnees("");
       setEmailCoordonnees("");
       await charger();
     } catch (e) {
@@ -748,6 +765,9 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                 <button
                   onClick={() => {
                     setTelephoneCoordonnees(compte.telephone ?? "");
+                    setTelephone2Coordonnees(compte.telephone2 ?? "");
+                    setTelephone3Coordonnees(compte.telephone3 ?? "");
+                    setTelephone4Coordonnees(compte.telephone4 ?? "");
                     setEmailCoordonnees(compte.email ?? "");
                     setEditionCoordonneesOuverte(true);
                   }}
@@ -759,8 +779,10 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
             </div>
             <dl className="m-0 flex flex-col gap-2 text-sm">
               <div className="flex justify-between">
-                <dt className="text-[var(--color-text-muted)]">Téléphone</dt>
-                <dd className="m-0 font-semibold">{compte.telephone ?? "—"}</dd>
+                <dt className="text-[var(--color-text-muted)]">Téléphone(s)</dt>
+                <dd className="m-0 font-semibold text-right">
+                  {[compte.telephone, compte.telephone2, compte.telephone3, compte.telephone4].filter(Boolean).join(" · ") || "—"}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-[var(--color-text-muted)]">E-mail</dt>
@@ -771,7 +793,16 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
             {donnees.demandesCoordonnees[0]?.statut === "EnAttente" && (
               <div className="mt-3.5 p-3 rounded-xl bg-[var(--color-warning-bg)] text-[var(--color-warning)] text-xs flex flex-col gap-1">
                 <span className="font-bold">Demande en attente de validation</span>
-                {donnees.demandesCoordonnees[0].telephone && <span>Téléphone proposé : {donnees.demandesCoordonnees[0].telephone}</span>}
+                {[
+                  donnees.demandesCoordonnees[0].telephone,
+                  donnees.demandesCoordonnees[0].telephone2,
+                  donnees.demandesCoordonnees[0].telephone3,
+                  donnees.demandesCoordonnees[0].telephone4,
+                ]
+                  .filter(Boolean)
+                  .map((tel, i) => (
+                    <span key={i}>{i === 0 ? "Téléphone proposé" : `Téléphone ${i + 1} proposé`} : {tel}</span>
+                  ))}
                 {donnees.demandesCoordonnees[0].email && <span>E-mail proposé : {donnees.demandesCoordonnees[0].email}</span>}
               </div>
             )}
@@ -794,6 +825,33 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-semibold">
+                  Téléphone 2 (facultatif)
+                  <input
+                    type="tel"
+                    value={telephone2Coordonnees}
+                    onChange={(e) => setTelephone2Coordonnees(e.target.value)}
+                    className="text-sm px-2.5 py-2 rounded-lg border border-[var(--color-border)] font-normal"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-semibold">
+                  Téléphone 3 (facultatif)
+                  <input
+                    type="tel"
+                    value={telephone3Coordonnees}
+                    onChange={(e) => setTelephone3Coordonnees(e.target.value)}
+                    className="text-sm px-2.5 py-2 rounded-lg border border-[var(--color-border)] font-normal"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-semibold">
+                  Téléphone 4 (facultatif)
+                  <input
+                    type="tel"
+                    value={telephone4Coordonnees}
+                    onChange={(e) => setTelephone4Coordonnees(e.target.value)}
+                    className="text-sm px-2.5 py-2 rounded-lg border border-[var(--color-border)] font-normal"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-semibold">
                   E-mail
                   <input
                     type="email"
@@ -810,7 +868,11 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                 <div className="flex gap-2.5">
                   <button
                     onClick={envoyerDemandeCoordonnees}
-                    disabled={(!telephoneCoordonnees.trim() && !emailCoordonnees.trim()) || envoiCoordonneesEnCours}
+                    disabled={
+                      (![telephoneCoordonnees, telephone2Coordonnees, telephone3Coordonnees, telephone4Coordonnees].some((t) => t.trim()) &&
+                        !emailCoordonnees.trim()) ||
+                      envoiCoordonneesEnCours
+                    }
                     className="bg-[var(--color-primary)] text-white border-none rounded-lg px-4 py-2 text-[13px] font-bold cursor-pointer disabled:opacity-60"
                   >
                     {envoiCoordonneesEnCours ? "Envoi…" : "Envoyer la demande"}

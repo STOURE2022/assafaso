@@ -39,11 +39,11 @@ function masquerTelephone(telephone: string | null, peutVoir: boolean) {
   return peutVoir ? telephone : null;
 }
 
-/** Comptable : export sans contacts (téléphone, e-mail), comme en lecture (section 5.10). */
+/** Comptable : export sans contacts (téléphones, e-mail), comme en lecture (section 5.10). */
 function masquerContactsExport(ligne: Record<string, unknown>, peutVoirContacts: boolean) {
   if (peutVoirContacts) return ligne;
-  const { telephone, email, ...reste } = ligne;
-  return { ...reste, telephone: null, email: null };
+  const { telephone, telephone2, telephone3, telephone4, email, ...reste } = ligne;
+  return { ...reste, telephone: null, telephone2: null, telephone3: null, telephone4: null, email: null };
 }
 
 exportsRouter.post("/consigner", async (c) => {
@@ -110,6 +110,9 @@ exportsRouter.get("/comptes", async (c) => {
         formule: r.compte.formule,
         statut: r.compte.statut,
         telephone: r.ligne.telephone,
+        telephone2: r.ligne.telephone2,
+        telephone3: r.ligne.telephone3,
+        telephone4: r.ligne.telephone4,
         email: r.ligne.email,
         statutLabel: r.detail.statutLabel,
         niveau: r.detail.niveau,
@@ -269,7 +272,7 @@ exportsRouter.get("/rapport-retards", exigerRole("Administrateur", "Tresorier", 
         moisRetard: detail.moisRetard,
         dernierMoisRegle: dernierPaye ?? null,
         resteTotal: detail.resteTotal,
-        telephone: masquerTelephone(ligne.telephone, peutVoirContacts),
+        telephone: masquerTelephone(ligne.telephone ?? ligne.telephone2 ?? ligne.telephone3 ?? ligne.telephone4, peutVoirContacts),
         derniereRelance: null,
       });
     } else if (detail.resteTotal > 0) {

@@ -41,11 +41,11 @@ function versPaiement(p: typeof paiementsTable.$inferSelect): Paiement {
   return { compteNumero: p.compteNumero, type: p.type as Paiement["type"], moisConcerne: p.moisConcerne, montant: p.montant, statut: p.statut };
 }
 
-/** Comptable : lecture sans contacts (téléphone, e-mail, remarque). */
+/** Comptable : lecture sans contacts (téléphones, e-mail, remarque). */
 function masquerContacts(compte: Record<string, unknown>, peutVoirContacts: boolean) {
   if (peutVoirContacts) return compte;
-  const { telephone, email, remarque, ...reste } = compte;
-  return { ...reste, telephone: null, email: null, remarque: null };
+  const { telephone, telephone2, telephone3, telephone4, email, remarque, ...reste } = compte;
+  return { ...reste, telephone: null, telephone2: null, telephone3: null, telephone4: null, email: null, remarque: null };
 }
 
 comptesRouter.get("/", async (c) => {
@@ -102,6 +102,9 @@ comptesRouter.get("/", async (c) => {
         formule: r.compte.formule,
         statut: r.compte.statut,
         telephone: r.ligne.telephone,
+        telephone2: r.ligne.telephone2,
+        telephone3: r.ligne.telephone3,
+        telephone4: r.ligne.telephone4,
         email: r.ligne.email,
         remarque: r.ligne.remarque,
         accesActif: r.ligne.motDePasseHache !== null,
@@ -172,6 +175,9 @@ comptesRouter.get("/:numero", async (c) => {
         finCotisation: ligne.finCotisation,
         fraisAdhesionDus: ligne.fraisAdhesionDus,
         telephone: ligne.telephone,
+        telephone2: ligne.telephone2,
+        telephone3: ligne.telephone3,
+        telephone4: ligne.telephone4,
         email: ligne.email,
         canalPrefere: ligne.canalPrefere,
         consentementService: ligne.consentementService,
@@ -181,6 +187,9 @@ comptesRouter.get("/:numero", async (c) => {
           ? {
               id: demandeCoordonneesEnAttente.id,
               telephone: demandeCoordonneesEnAttente.telephone,
+              telephone2: demandeCoordonneesEnAttente.telephone2,
+              telephone3: demandeCoordonneesEnAttente.telephone3,
+              telephone4: demandeCoordonneesEnAttente.telephone4,
               email: demandeCoordonneesEnAttente.email,
               creeLe: demandeCoordonneesEnAttente.creeLe,
             }
@@ -229,6 +238,9 @@ comptesRouter.post("/:numero/coordonnees/valider", exigerRole("Administrateur", 
 
   const maj: Record<string, unknown> = {};
   if (demande.telephone) maj.telephone = demande.telephone;
+  if (demande.telephone2) maj.telephone2 = demande.telephone2;
+  if (demande.telephone3) maj.telephone3 = demande.telephone3;
+  if (demande.telephone4) maj.telephone4 = demande.telephone4;
   if (demande.email) maj.email = demande.email;
   await db.update(comptesTable).set(maj).where(eq(comptesTable.numero, numero));
 
@@ -242,7 +254,7 @@ comptesRouter.post("/:numero/coordonnees/valider", exigerRole("Administrateur", 
     utilisateurId: utilisateur.id,
     action: "coordonnees.valider",
     cible: `compte:${numero}`,
-    details: { demandeId: demande.id, telephone: demande.telephone, email: demande.email },
+    details: { demandeId: demande.id, maj },
   });
 
   await notifierMembre(db, numero, "Coordonnées mises à jour", "Votre demande de modification de coordonnées a été validée.");
@@ -291,6 +303,9 @@ const CHAMPS_MODIFIABLES = [
   "debutCotisation",
   "fraisAdhesionDus",
   "telephone",
+  "telephone2",
+  "telephone3",
+  "telephone4",
   "email",
   "canalPrefere",
   "consentementService",
@@ -338,6 +353,9 @@ comptesRouter.post("/", exigerRole("Administrateur", "Tresorier"), async (c) => 
     debutCotisation: String(body.debutCotisation),
     fraisAdhesionDus,
     telephone: (body.telephone as string) ?? null,
+    telephone2: (body.telephone2 as string) ?? null,
+    telephone3: (body.telephone3 as string) ?? null,
+    telephone4: (body.telephone4 as string) ?? null,
     email: (body.email as string) ?? null,
     canalPrefere: (body.canalPrefere as "WhatsApp" | "E-mail" | "SMS" | "Telephone") ?? null,
     consentementService: true,
