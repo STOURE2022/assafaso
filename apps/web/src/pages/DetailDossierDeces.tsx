@@ -38,6 +38,8 @@ export function DetailDossierDeces({ utilisateur }: { utilisateur: Utilisateur }
   const [nouvelleNote, setNouvelleNote] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [enregistrementObseques, setEnregistrementObseques] = useState(false);
+  const [editionNoteId, setEditionNoteId] = useState<number | null>(null);
+  const [editionTexte, setEditionTexte] = useState("");
 
   const peutClore = utilisateur.role === "Administrateur" || utilisateur.role === "Tresorier";
 
@@ -82,6 +84,37 @@ export function DetailDossierDeces({ utilisateur }: { utilisateur: Utilisateur }
       charger();
     } catch (e) {
       setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    }
+  }
+
+  function ouvrirEditionNote(n: Note) {
+    setEditionNoteId(n.id);
+    setEditionTexte(n.texte);
+  }
+
+  function annulerEditionNote() {
+    setEditionNoteId(null);
+    setEditionTexte("");
+  }
+
+  async function enregistrerEditionNote(noteId: number) {
+    if (!editionTexte.trim()) return;
+    try {
+      await api(`/dossiers-deces/${id}/notes/${noteId}`, { method: "PUT", body: JSON.stringify({ texte: editionTexte }) });
+      annulerEditionNote();
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    }
+  }
+
+  async function supprimerNote(n: Note) {
+    if (!confirm("Supprimer cette entrée de la chronologie ?")) return;
+    try {
+      await api(`/dossiers-deces/${id}/notes/${n.id}`, { method: "DELETE" });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
     }
   }
 
@@ -142,17 +175,54 @@ export function DetailDossierDeces({ utilisateur }: { utilisateur: Utilisateur }
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-4">
         <h2 className="text-base font-extrabold m-0">Chronologie</h2>
         <div className="flex flex-col gap-3.5">
-          {notes.map((n) => (
-            <div key={n.id} className="flex gap-3">
-              <span className="flex-none w-2 h-2 rounded-full bg-[var(--color-primary)] mt-1.5" />
-              <div>
-                <div className="text-[13px]">{n.texte}</div>
-                <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
-                  {n.auteurNom ?? "Automatique"} · {new Date(n.creeLe).toLocaleDateString("fr-FR")}
+          {notes.map((n) => {
+            if (editionNoteId === n.id) {
+              return (
+                <div key={n.id} className="flex gap-3">
+                  <span className="flex-none w-2 h-2 rounded-full bg-[var(--color-primary)] mt-1.5" />
+                  <div className="flex-1 flex flex-col gap-2">
+                    <textarea
+                      rows={2}
+                      value={editionTexte}
+                      onChange={(e) => setEditionTexte(e.target.value)}
+                      className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-[13px] resize-y"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button onClick={annulerEditionNote} className="bg-transparent border-none text-[var(--color-text-muted)] text-xs font-bold cursor-pointer">
+                        Annuler
+                      </button>
+                      <button
+                        onClick={() => enregistrerEditionNote(n.id)}
+                        disabled={!editionTexte.trim()}
+                        className="bg-[var(--color-primary)] text-white border-none rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        Enregistrer
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div key={n.id} className="flex gap-3 group">
+                <span className="flex-none w-2 h-2 rounded-full bg-[var(--color-primary)] mt-1.5" />
+                <div className="flex-1">
+                  <div className="text-[13px]">{n.texte}</div>
+                  <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5 flex items-center gap-2">
+                    <span>
+                      {n.auteurNom ?? "Automatique"} · {new Date(n.creeLe).toLocaleDateString("fr-FR")}
+                    </span>
+                    <button onClick={() => ouvrirEditionNote(n)} className="bg-transparent border-none text-[var(--color-primary)] text-[11px] font-bold cursor-pointer p-0">
+                      Modifier
+                    </button>
+                    <button onClick={() => supprimerNote(n)} className="bg-transparent border-none text-[var(--color-danger)] text-[11px] font-bold cursor-pointer p-0">
+                      Supprimer
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <div className="flex gap-2.5 items-start border-t border-[var(--color-border)] pt-3.5">
           <input

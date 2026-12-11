@@ -165,6 +165,52 @@ dossiersRouter.post("/:id/notes", async (c) => {
   return c.json({ ok: true }, 201);
 });
 
+// Correction d'une entrée de la chronologie en cas d'erreur (date ou texte mal
+// saisi) : édition libre du texte, y compris pour les entrées automatiques.
+dossiersRouter.put("/:id/notes/:noteId", async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+  const noteId = Number(c.req.param("noteId"));
+  const body = await c.req.json<{ texte?: string }>().catch(() => ({}) as { texte?: string });
+  if (!body.texte || !body.texte.trim()) return c.json({ erreur: "Le texte de la note est obligatoire." }, 400);
+
+  const db = createDb(c.env.DB);
+  const note = (await db.select().from(dossiersDecesNotes).where(eq(dossiersDecesNotes.id, noteId)).limit(1))[0];
+  if (!note || note.dossierId !== id) return c.json({ erreur: "Note introuvable." }, 404);
+
+  await db.update(dossiersDecesNotes).set({ texte: body.texte.trim() }).where(eq(dossiersDecesNotes.id, noteId));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "dossier_deces.modifier_note",
+    cible: `dossier:${id}`,
+    details: { noteId, texte: body.texte.trim() },
+  });
+
+  return c.json({ ok: true });
+});
+
+dossiersRouter.delete("/:id/notes/:noteId", async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+  const noteId = Number(c.req.param("noteId"));
+
+  const db = createDb(c.env.DB);
+  const note = (await db.select().from(dossiersDecesNotes).where(eq(dossiersDecesNotes.id, noteId)).limit(1))[0];
+  if (!note || note.dossierId !== id) return c.json({ erreur: "Note introuvable." }, 404);
+
+  await db.delete(dossiersDecesNotes).where(eq(dossiersDecesNotes.id, noteId));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "dossier_deces.supprimer_note",
+    cible: `dossier:${id}`,
+    details: { noteId },
+  });
+
+  return c.json({ ok: true });
+});
+
 // Signale un décès : fixe personnes.date_deces et crée le dossier en une seule
 // étape (plutôt que d'attendre un futur import). Refusé si déjà signalé.
 dossiersRouter.post("/signaler", async (c) => {
