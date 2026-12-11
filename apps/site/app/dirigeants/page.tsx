@@ -14,10 +14,6 @@ export default async function Dirigeants() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
           <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-secondary">Instances dirigeantes</span>
           <h1 className="font-editorial font-semibold text-3xl sm:text-5xl text-brand-deep">Les membres du bureau</h1>
-          <p className="text-sm sm:text-base text-brand-text max-w-2xl leading-relaxed">
-            Présentation institutionnelle des responsables d&apos;ASOFASO : photographie officielle lorsqu&apos;elle est
-            disponible, sinon un médaillon aux initiales, le nom complet et la fonction au sein de l&apos;association.
-          </p>
         </div>
       </div>
 

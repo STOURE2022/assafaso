@@ -13,7 +13,6 @@ export default async function Missions() {
     <div>
       <div className="bg-brand-beige py-10 sm:py-14 border-b border-brand-gold/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-          <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-secondary">Objets statutaires officiels</span>
           <h1 className="font-editorial font-semibold text-3xl sm:text-5xl text-brand-deep">Nos missions</h1>
           <p className="text-base text-brand-text max-w-2xl leading-relaxed">
             Les missions présentées ci-dessous reflètent exclusivement les objets officiels d&apos;ASOFASO, sans ajout ni extrapolation.

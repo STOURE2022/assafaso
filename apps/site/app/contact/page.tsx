@@ -12,9 +12,6 @@ export default function Contact() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-secondary">Proximité &amp; accueil</span>
           <h1 className="font-editorial font-semibold text-3xl sm:text-5xl text-brand-deep">Contacter ASOFASO</h1>
-          <p className="text-base text-brand-text max-w-2xl leading-relaxed">
-            Retrouvez les coordonnées officielles de l&apos;association à Noisiel ainsi que les horaires de permanence mensuelle.
-          </p>
         </div>
       </div>
 
@@ -65,6 +62,18 @@ export default function Contact() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="rounded-2xl overflow-hidden border border-brand-cream max-w-7xl mx-4 sm:mx-6 lg:mx-auto mb-16">
+        <iframe
+          title="Localisation du siège ASOFASO — 3 Cours de Luzard, Noisiel"
+          src="https://www.google.com/maps?q=3+Cours+de+Luzard,+77186+Noisiel,+France&output=embed"
+          width="100%"
+          height="360"
+          style={{ border: 0, display: "block" }}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
       </div>
     </div>
   );
