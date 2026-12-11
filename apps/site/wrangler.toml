@@ -1,0 +1,18 @@
+name = "asofaso-site"
+main = ".open-next/worker.js"
+compatibility_date = "2026-12-11"
+compatibility_flags = ["nodejs_compat"]
+
+# Généré par `@opennextjs/cloudflare` (npm run cf:build) : sortie du build
+# Next.js adaptée au runtime Workers, jamais committée (voir .gitignore).
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+# Un fetch() direct depuis ce Worker vers l'URL publique workers.dev d'un
+# autre Worker du même compte (asofaso-api) est bloqué par Cloudflare
+# (erreur 1042) : les appels serveur (Server Components, voir services/api.ts)
+# passent donc par ce binding plutôt que par l'URL publique.
+[[services]]
+binding = "API"
+service = "asofaso-api"

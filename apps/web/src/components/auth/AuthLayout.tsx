@@ -7,7 +7,11 @@ interface Segment {
   onClick: () => void;
 }
 
-const URL_SITE = import.meta.env.VITE_SITE_URL ?? "http://localhost:3000";
+// Pas de valeur de repli vers "http://localhost:3000" : tant que le site
+// vitrine public n'est pas déployé et VITE_SITE_URL pas configurée pour le
+// build de production, le bouton "Retour" ne doit jamais pointer vers une
+// adresse locale (ça casserait la navigation pour un vrai visiteur).
+const URL_SITE = import.meta.env.VITE_SITE_URL;
 
 /**
  * Habillage partagé des écrans de connexion / inscription (adopté depuis la
@@ -36,28 +40,30 @@ export function AuthLayout({ segments, children }: { segments: Segment[]; childr
       `}</style>
 
       <div className="flex flex-col gap-4 w-full px-4 py-8 sm:px-6" style={{ maxWidth: 440 }}>
-        <a
-          href={URL_SITE}
-          style={{
-            textDecoration: "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 10,
-            minHeight: 56,
-            width: "100%",
-            boxSizing: "border-box",
-            border: "1.5px solid #0B4F40",
-            borderRadius: 14,
-            background: "#fff",
-            color: "#0B4F40",
-            fontFamily: "'Plus Jakarta Sans', Inter, sans-serif",
-            fontWeight: 800,
-            fontSize: 17,
-          }}
-        >
-          ← Retour
-        </a>
+        {URL_SITE && (
+          <a
+            href={URL_SITE}
+            style={{
+              textDecoration: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              minHeight: 56,
+              width: "100%",
+              boxSizing: "border-box",
+              border: "1.5px solid #0B4F40",
+              borderRadius: 14,
+              background: "#fff",
+              color: "#0B4F40",
+              fontFamily: "'Plus Jakarta Sans', Inter, sans-serif",
+              fontWeight: 800,
+              fontSize: 17,
+            }}
+          >
+            ← Retour
+          </a>
+        )}
         <div style={{ width: "100%", boxSizing: "border-box", background: "#fff", border: "1px solid #E3E8E4", borderRadius: 20, boxShadow: "0 12px 32px rgba(18,32,26,0.08)", display: "flex", flexDirection: "column", gap: 24 }} className="p-6 sm:p-8">
           <div className="flex items-center gap-2.5">
             {logoCheminR2 ? (

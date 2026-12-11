@@ -11,12 +11,35 @@ export class ApiError extends Error {
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 
 /**
+ * Sur le Worker déployé, un fetch() direct depuis un Server Component vers
+ * l'URL publique d'un autre Worker du même compte (asofaso-api.workers.dev)
+ * est bloqué par Cloudflare (erreur 1042, Workers-to-Workers via workers.dev
+ * interdit) : on passe par le service binding `API` (voir wrangler.toml) à
+ * la place. Import dynamique pour ne jamais embarquer `@opennextjs/cloudflare`
+ * dans le bundle navigateur (cette fonction n'est jamais appelée côté client,
+ * voir le `typeof window` ci-dessous). `getCloudflareContext` lève une erreur
+ * hors du runtime Workers (build `next build`, `next dev`) — fetch classique
+ * vers l'URL publique dans ce cas.
+ */
+async function fetchApi(url: string, init: RequestInit): Promise<Response> {
+  if (typeof window === "undefined") {
+    try {
+      const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+      return await getCloudflareContext().env.API.fetch(url, init);
+    } catch {
+      // Hors runtime Workers (build, next dev) : fetch classique ci-dessous.
+    }
+  }
+  return fetch(url, init);
+}
+
+/**
  * Appel public, sans session : le site vitrine ne consomme que les routes
  * `/api/site/*` ouvertes en lecture seule (voir apps/api/src/routes). Jamais
  * de `credentials: "include"` ici, contrairement à apps/web.
  */
 async function api<T>(path: string, options: RequestInit = {}, revalidateSeconds = 300): Promise<T> {
-  const reponse = await fetch(`${BASE_URL}/api/site${path}`, {
+  const reponse = await fetchApi(`${BASE_URL}/api/site${path}`, {
     headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
     next: { revalidate: revalidateSeconds },
     ...options,

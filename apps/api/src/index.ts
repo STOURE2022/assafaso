@@ -43,14 +43,16 @@ import type { Env, Variables } from "./types";
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
 
-// "http://localhost:3000" : apps/site (Next.js) en dev local. L'origine de
-// prod du nouveau site (domaine réel encore inconnu) devra être ajoutée ici
-// avant tout déploiement distant.
+// "http://localhost:3000" : apps/site (Next.js) en dev local.
+// "https://asofaso-site.touresoumailou19.workers.dev" : apps/site déployé
+// (Cloudflare Workers, via @opennextjs/cloudflare) — à remplacer si un
+// domaine personnalisé est branché par la suite.
 const ORIGINES_AUTORISEES = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   "http://localhost:8787",
   "http://localhost:3000",
+  "https://asofaso-site.touresoumailou19.workers.dev",
 ];
 
 // Médias publics du site vitrine : CORP assoupli AVANT le secureHeaders() global
