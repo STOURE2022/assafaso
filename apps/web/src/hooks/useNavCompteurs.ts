@@ -8,6 +8,7 @@ export interface NavCompteurs {
   eligibilite_dependants: number;
   relances: number;
   paiements: number;
+  site_demandes_adhesion: number;
 }
 
 const INTERVALLE_MS = 60000;

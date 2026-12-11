@@ -161,7 +161,12 @@ export function DemandesAdhesion() {
                   const refusEnCours = actionOuverteId === d.id && typeAction === "refus";
                   return (
                     <tr key={d.id}>
-                      <td className="py-2.5 px-3 border-b border-[var(--color-border)] font-semibold">{d.nom} {d.prenoms}</td>
+                      <td className="py-2.5 px-3 border-b border-[var(--color-border)] font-semibold">
+                        {d.nom} {d.prenoms}
+                        {d.message && (
+                          <div className="font-normal text-xs text-[var(--color-text-muted)] italic mt-0.5 max-w-[220px]">« {d.message} »</div>
+                        )}
+                      </td>
                       <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
                         {d.telephone}{d.email ? ` · ${d.email}` : ""}
                       </td>

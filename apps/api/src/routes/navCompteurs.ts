@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
   comptes as comptesTable,
   createDb,
+  demandesAdhesion,
   demandesPersonnes,
   dossiersDeces,
   paiements as paiementsTable,
@@ -25,6 +26,8 @@ navCompteursRouter.get("/", async (c) => {
   const maintenantIso = new Date().toISOString().slice(0, 10);
 
   const demandesEnAttente = await db.select().from(demandesPersonnes).where(eq(demandesPersonnes.statut, "EnAttente"));
+
+  const demandesAdhesionEnAttente = await db.select().from(demandesAdhesion).where(eq(demandesAdhesion.statut, "EnAttente"));
 
   const dossiersActifs = await db.select().from(dossiersDeces).where(ne(dossiersDeces.statut, "Clôturé"));
 
@@ -61,6 +64,7 @@ navCompteursRouter.get("/", async (c) => {
     eligibilite_dependants: eligibiliteDecisionRequise,
     relances: comptesActifsEnRetard.length,
     paiements: declarationsEnAttente.length,
+    site_demandes_adhesion: demandesAdhesionEnAttente.length,
   });
 });
 
