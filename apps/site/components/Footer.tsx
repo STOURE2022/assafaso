@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Phone, Siren } from "lucide-react";
 import { obtenirLogo, urlMedia } from "../services/api";
+import { tarifsGaranties } from "../data/tarifsGaranties";
 
 export async function Footer() {
   const logoCheminR2 = await obtenirLogo().catch(() => null);
@@ -37,6 +38,7 @@ export async function Footer() {
               <li><Link href="/" className="hover:text-white transition no-underline">Accueil</Link></li>
               <li><Link href="/qui-sommes-nous" className="hover:text-white transition no-underline">Qui sommes-nous ?</Link></li>
               <li><Link href="/missions" className="hover:text-white transition no-underline">Nos missions</Link></li>
+              <li><Link href="/nos-sadaqas" className="hover:text-white transition no-underline">Nos sadaqas</Link></li>
               <li><Link href="/actions" className="hover:text-white transition no-underline">Réalisations &amp; actualités</Link></li>
               <li><Link href="/dirigeants" className="hover:text-white transition no-underline">Le Bureau</Link></li>
             </ul>
@@ -46,6 +48,7 @@ export async function Footer() {
             <h3 className="font-heading font-semibold text-xs uppercase tracking-widest text-brand-gold mb-4">Participation</h3>
             <ul className="space-y-2.5 text-sm text-white/85">
               <li><Link href="/adhesion" className="hover:text-white transition no-underline">Adhérer à ASOFASO</Link></li>
+              <li><Link href="/adhesion-et-garanties" className="hover:text-white transition no-underline">Tarifs &amp; garanties</Link></li>
               <li><Link href="/adhesion" className="hover:text-white transition no-underline">Contacts WhatsApp adhésion</Link></li>
               <li><Link href="/soutenir" className="hover:text-white transition no-underline">Nous soutenir &amp; IBAN</Link></li>
               <li><Link href="/contact" className="hover:text-white transition no-underline">Contact &amp; permanence</Link></li>
@@ -76,6 +79,20 @@ export async function Footer() {
                 <span>Dernier samedi du mois : 09h–18h</span>
               </li>
             </ul>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-white/15">
+          <p className="flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-widest text-brand-gold mb-3">
+            <Siren className="w-4 h-4" />
+            <span>Cellule de veille — {tarifsGaranties.asofaso.celluleDeVeille.disponibilite}</span>
+          </p>
+          <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/85">
+            {tarifsGaranties.asofaso.celluleDeVeille.contacts.map((contact) => (
+              <a key={contact.telHref} href={contact.telHref} className="hover:text-white underline">
+                {contact.nom} — {contact.telAffiche}
+              </a>
+            ))}
           </div>
         </div>
 

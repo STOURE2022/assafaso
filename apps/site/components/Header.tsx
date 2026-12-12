@@ -11,9 +11,11 @@ const URL_ADMIN = process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:5173";
 const LIENS = [
   { href: "/", libelle: "Accueil" },
   { href: "/qui-sommes-nous", libelle: "Qui sommes-nous" },
-  { href: "/missions", libelle: "Nos missions" },
+  { href: "/missions", libelle: "Missions" },
+  { href: "/adhesion-et-garanties", libelle: "Garanties" },
+  { href: "/nos-sadaqas", libelle: "Sadaqas" },
   { href: "/actions", libelle: "Réalisations" },
-  { href: "/dirigeants", libelle: "Le Bureau" },
+  { href: "/dirigeants", libelle: "Bureau" },
   { href: "/actualites", libelle: "Actualités" },
   { href: "/contact", libelle: "Contact" },
 ];
@@ -79,7 +81,7 @@ export function Header() {
             </div>
           </Link>
 
-          <nav aria-label="Navigation principale" className="hidden xl:flex items-center gap-6 text-sm font-medium text-brand-text">
+          <nav aria-label="Navigation principale" className="hidden xl:flex items-center gap-4 text-sm font-medium text-brand-text">
             {LIENS.map((lien) => {
               const actif = pathname === lien.href;
               return (
@@ -97,12 +99,12 @@ export function Header() {
           </nav>
 
           <div className="hidden sm:flex items-center gap-2.5">
-            <Link href="/adhesion" className="px-4 py-2.5 rounded-xl text-sm font-heading font-semibold text-brand-deep hover:bg-brand-beige transition-colors no-underline">
+            <Link href="/adhesion" className="px-3 py-2.5 rounded-xl text-sm font-heading font-semibold text-brand-deep hover:bg-brand-beige transition-colors no-underline">
               Adhérer
             </Link>
             <Link
               href="/soutenir"
-              className="btn-sheen px-5 py-2.5 rounded-xl text-sm font-heading font-semibold bg-brand-deep text-white hover:bg-brand-secondary transition-colors shadow-subtle inline-flex items-center gap-2 no-underline"
+              className="btn-sheen px-4 py-2.5 rounded-xl text-sm font-heading font-semibold bg-brand-deep text-white hover:bg-brand-secondary transition-colors shadow-subtle inline-flex items-center gap-2 no-underline"
             >
               <span>Nous soutenir</span>
               <HeartHandshake className="w-4 h-4 text-brand-gold" />

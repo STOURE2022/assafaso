@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
+import { Chatbot } from "../components/Chatbot";
 import "./globals.css";
 
 const fraunces = Fraunces({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-fraunces" });
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
+        <Chatbot />
       </body>
     </html>
   );

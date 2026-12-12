@@ -59,3 +59,40 @@ body {
 .btn-sheen:hover::after {
   left: 140%;
 }
+
+/* Scintillement du bouton flottant du chatbot, pour attirer l'œil même sans survol */
+@keyframes chatbot-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(201, 164, 92, 0.55), 0 18px 40px -12px rgba(20, 92, 66, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(201, 164, 92, 0), 0 18px 40px -12px rgba(20, 92, 66, 0.14);
+  }
+}
+@keyframes chatbot-sheen {
+  0%, 25% {
+    left: -100%;
+  }
+  45%, 100% {
+    left: 140%;
+  }
+}
+.chatbot-scintille {
+  animation: chatbot-pulse 2.6s ease-in-out infinite;
+}
+.chatbot-scintille::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: chatbot-sheen 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chatbot-scintille,
+  .chatbot-scintille::after {
+    animation: none;
+  }
+}

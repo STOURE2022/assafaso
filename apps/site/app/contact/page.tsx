@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Phone, Siren } from "lucide-react";
 import { PermanenceCard } from "../../components/PermanenceCard";
 import { ContactForm } from "../../components/ContactForm";
+import { tarifsGaranties } from "../../data/tarifsGaranties";
 
 export const metadata: Metadata = { title: "Contact" };
 
@@ -55,6 +56,27 @@ export default function Contact() {
               </div>
 
               <PermanenceCard />
+
+              <div className="rounded-2xl bg-brand-deep text-white p-6 sm:p-7 border border-brand-gold/40 space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <Siren className="w-5 h-5 text-brand-gold" />
+                  <h2 className="font-heading font-bold text-sm uppercase tracking-wider text-brand-gold">
+                    Cellule de veille — {tarifsGaranties.asofaso.celluleDeVeille.disponibilite}
+                  </h2>
+                </div>
+                <p className="text-sm text-white/85 leading-relaxed">
+                  En cas de décès d&apos;un adhérent, en France ou hors de France : soutien{" "}
+                  {tarifsGaranties.asofaso.celluleDeVeille.soutien.join(", ")}.
+                </p>
+                <div className="space-y-2.5 text-sm">
+                  {tarifsGaranties.asofaso.celluleDeVeille.contacts.map((contact) => (
+                    <a key={contact.telHref} href={contact.telHref} className="flex items-center gap-2.5 hover:text-brand-gold transition">
+                      <Phone className="w-4 h-4 text-brand-gold shrink-0" />
+                      <span>{contact.nom} — {contact.telAffiche}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="lg:col-span-7">

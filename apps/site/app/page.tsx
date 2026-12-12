@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, HandHeart, HeartHandshake, Scale, ShieldCheck } from "lucide-react";
+import { ArrowRight, HandHeart, HeartHandshake, Phone, Scale, ShieldCheck, Siren } from "lucide-react";
 import { Reveal } from "../components/Reveal";
 import { DirigeantCard } from "../components/DirigeantCard";
 import { listerDirigeants, listerMissions, obtenirPhotoAccueil, urlMedia } from "../services/api";
+import { tarifsGaranties } from "../data/tarifsGaranties";
 
 export default async function Accueil() {
   const [missions, dirigeants, photoAccueil] = await Promise.all([listerMissions(), listerDirigeants(), obtenirPhotoAccueil()]);
@@ -156,6 +157,39 @@ export default async function Accueil() {
           </div>
         </section>
       )}
+
+      <section className="bg-white pb-12 sm:pb-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Reveal className="rounded-3xl bg-white p-7 sm:p-9 border border-brand-cream shadow-card flex flex-col sm:flex-row sm:items-center gap-6 justify-between">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-brand-beige text-brand-deep border border-brand-gold/40 flex items-center justify-center shrink-0">
+                <Siren className="w-6 h-6 text-brand-secondary" />
+              </div>
+              <div>
+                <h2 className="font-heading font-bold text-brand-deep">
+                  Cellule de veille — {tarifsGaranties.asofaso.celluleDeVeille.disponibilite}
+                </h2>
+                <p className="text-sm text-brand-text mt-1 leading-relaxed max-w-xl">
+                  En cas de décès d&apos;un adhérent, en France ou hors de France, une cellule de veille apporte un
+                  soutien {tarifsGaranties.asofaso.celluleDeVeille.soutien.join(", ")}.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:items-end gap-2 shrink-0">
+              {tarifsGaranties.asofaso.celluleDeVeille.contacts.map((contact) => (
+                <a key={contact.telHref} href={contact.telHref} className="inline-flex items-center gap-2 text-sm font-heading font-semibold text-brand-deep hover:text-brand-secondary transition no-underline">
+                  <Phone className="w-4 h-4 text-brand-gold" />
+                  <span>{contact.nom} — {contact.telAffiche}</span>
+                </a>
+              ))}
+              <Link href="/adhesion-et-garanties" className="inline-flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-wider text-brand-secondary hover:text-brand-deep transition no-underline mt-1">
+                <span>Voir tous les tarifs et garanties</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+      </section>
 
       <section className="bg-white pb-12 sm:pb-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
