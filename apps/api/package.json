@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "wrangler dev",
     "migrate:local": "wrangler d1 migrations apply asofaso-db --local",
+    "migrate:remote": "wrangler d1 migrations apply asofaso-db --remote",
     "seed:local": "wrangler d1 execute asofaso-db --local --file=../../packages/db/seed.sql",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@asofaso/core": "^0.0.1",

@@ -14,7 +14,9 @@
     "dev:site": "npm run dev --workspace=@asofaso/site",
     "db:generate": "npm run db:generate --workspace=@asofaso/db",
     "import": "npm run importer --workspace=@asofaso/import",
-    "charge": "npm run charge --workspace=@asofaso/charge"
+    "charge": "npm run charge --workspace=@asofaso/charge",
+    "deploy:api": "npm run build --workspace=@asofaso/web && npm run migrate:remote --workspace=@asofaso/api && npm run deploy --workspace=@asofaso/api && node scripts/verifier-deploiement-web.mjs",
+    "deploy:site": "npm run cf:build --workspace=@asofaso/site && npm run cf:deploy --workspace=@asofaso/site"
   },
   "devDependencies": {
     "typescript": "^5.6.3"
