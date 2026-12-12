@@ -10,6 +10,7 @@ import { Comptes } from "./pages/Comptes";
 import { FicheCompte } from "./pages/FicheCompte";
 import { NouveauCompte } from "./pages/NouveauCompte";
 import { Paiements } from "./pages/Paiements";
+import { Tresorerie } from "./pages/Tresorerie";
 import { Caisse } from "./pages/Caisse";
 import { GrilleMensuelle } from "./pages/GrilleMensuelle";
 import { ListingAdherents } from "./pages/ListingAdherents";
@@ -127,6 +128,12 @@ export function App() {
             path="paiements"
             element={
               utilisateur.role !== "Secretaire" ? <Paiements utilisateur={utilisateur} /> : <Navigate to="/" replace />
+            }
+          />
+          <Route
+            path="tresorerie"
+            element={
+              utilisateur.role !== "Secretaire" ? <Tresorerie utilisateur={utilisateur} /> : <Navigate to="/" replace />
             }
           />
           <Route

@@ -298,6 +298,34 @@ export const paiements = sqliteTable(
 );
 
 /**
+ * Trésorerie de l'association (dépenses et recettes annuelles, hors
+ * cotisations des adhérents déjà suivies par `paiements`) : import historique
+ * 2017-2026 depuis DEPENSES ASOFASO.xlsx (tenu à la main par le trésorier),
+ * chiffres figés tels quels — jamais recalculés depuis `paiements` (les deux
+ * comptabilités divergent légèrement, volontairement non réconciliées). Le
+ * solde n'est jamais stocké : `solde(année) = Σ recettes − Σ dépenses`
+ * cumulé depuis l'origine, le report à l'année suivante n'est donc qu'un
+ * solde à une date antérieure — jamais une ligne séparée.
+ */
+export const mouvementsTresorerie = sqliteTable(
+  "mouvements_tresorerie",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(),
+    type: text("type", { enum: ["Recette", "Depense"] }).notNull(),
+    libelle: text("libelle").notNull(),
+    montant: integer("montant").notNull(),
+    note: text("note"),
+    // Distingue les lignes importées de DEPENSES ASOFASO.xlsx (figées,
+    // historique du trésorier) des lignes ajoutées depuis l'application.
+    source: text("source"),
+    creePar: integer("cree_par").references(() => utilisateurs.id),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_mouvements_tresorerie_date").on(t.date)]
+);
+
+/**
  * Historique d'événements par compte (import historique 2017-2027, v2) :
  * adhésion, abandon, exclusion, décès, changement de formule, changement de
  * titulaire, ré-adhésion probable... Chaque ligne garde une référence à sa

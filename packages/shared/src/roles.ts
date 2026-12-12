@@ -28,6 +28,7 @@ export const DOMAINES: Domaine[] = [
   { cle: "tableau_de_bord", libelle: "Tableau de bord", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L", LectureSeule: "L" } },
   { cle: "comptes_personnes", libelle: "Comptes et personnes", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L", LectureSeule: "L" } },
   { cle: "paiements", libelle: "Paiements, espèces, remises en banque", acces: { Administrateur: "E", Tresorier: "E", Comptable: "L", LectureSeule: "L" } },
+  { cle: "tresorerie", libelle: "Dépenses et trésorerie", acces: { Administrateur: "E", Tresorier: "E", Comptable: "L", LectureSeule: "L" } },
   { cle: "relances", libelle: "Relances", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", LectureSeule: "L" } },
   { cle: "recus", libelle: "Reçus", acces: { Administrateur: "E", Tresorier: "E", Secretaire: "L", Comptable: "L", LectureSeule: "L" } },
   { cle: "releves_bancaires", libelle: "Relevés bancaires et rapprochement", acces: { Administrateur: "E", Tresorier: "E", Comptable: "L" } },

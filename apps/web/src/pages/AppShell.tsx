@@ -12,6 +12,7 @@ function cheminDomaine(cle: string): string | null {
   if (cle === "parametres") return "/parametres";
   if (cle === "comptes_personnes") return "/comptes";
   if (cle === "paiements") return "/paiements";
+  if (cle === "tresorerie") return "/tresorerie";
   if (cle === "relances") return "/relances";
   if (cle === "recus") return "/recus";
   if (cle === "dossiers_deces") return "/dossiers-deces";
