@@ -15,12 +15,20 @@ export interface EntreeFaq {
   reponse: string;
 }
 
-/** Score une entrée de FAQ par rapport à un message normalisé : plus un mot-clé est long (en nombre de mots), plus il pèse lourd s'il est trouvé. */
-function scoreEntree(messageNormalise: string, entree: EntreeFaq): number {
+/**
+ * Score une entrée de FAQ par présence de mots entiers (pas de sous-chaîne) :
+ * un mot-clé compte seulement si CHACUN de ses mots apparaît comme mot entier
+ * dans le message, dans n'importe quel ordre. Évite deux pièges d'un simple
+ * `includes()` : "contact" qui matchait à l'intérieur de "contacter", et une
+ * question qui rate le mot-clé juste parce que l'ordre des mots diffère
+ * ("comment je peux adhérer" vs le mot-clé "comment adhérer").
+ */
+function scoreEntree(motsMessage: Set<string>, entree: EntreeFaq): number {
   let score = 0;
   for (const motCle of entree.motsCles) {
-    if (messageNormalise.includes(motCle)) {
-      score += motCle.split(" ").length;
+    const motsDuMotCle = motCle.split(" ");
+    if (motsDuMotCle.every((mot) => motsMessage.has(mot))) {
+      score += motsDuMotCle.length;
     }
   }
   return score;
@@ -29,11 +37,12 @@ function scoreEntree(messageNormalise: string, entree: EntreeFaq): number {
 export function trouverMeilleureReponse(message: string, faq: EntreeFaq[]): EntreeFaq | null {
   const messageNormalise = normaliser(message);
   if (!messageNormalise) return null;
+  const motsMessage = new Set(messageNormalise.split(" "));
 
   let meilleure: EntreeFaq | null = null;
   let meilleurScore = 0;
   for (const entree of faq) {
-    const score = scoreEntree(messageNormalise, entree);
+    const score = scoreEntree(motsMessage, entree);
     if (score > meilleurScore) {
       meilleurScore = score;
       meilleure = entree;
