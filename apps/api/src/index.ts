@@ -110,14 +110,30 @@ app.route("/api/site/parametres", parametresSiteRouter);
 // statiques qui existent sont servis directement par Cloudflare avant même
 // d'atteindre ce code ; ce qui reste (routes côté client type /comptes/123)
 // retombe ici et reçoit index.html pour laisser React Router prendre le relais.
+// `index.html` ne doit jamais être mis en cache (par le navigateur ou par le
+// edge Cloudflare) : sinon un déploiement réussi peut rester invisible pour
+// des visiteurs qui reçoivent une copie périmée pointant vers un ancien
+// bundle JS (bug constaté le 12/12/2026 : CF-Cache-Status: HIT servait encore
+// l'ancien index.html bien après un nouveau déploiement). Voir aussi le
+// `_headers` dans apps/web/public, qui vise le même objectif pour les
+// requêtes servies directement par Cloudflare sans passer par ce code.
+function sansCache(reponse: Response): Response {
+  const headers = new Headers(reponse.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers });
+}
+
 app.get("*", async (c) => {
   const reponse = await c.env.ASSETS.fetch(c.req.raw);
   if (reponse.status === 404) {
     const page = await c.env.ASSETS.fetch(new URL("/index.html", c.req.url).href);
     // Les en-têtes d'une réponse obtenue via un sous-fetch (binding ASSETS) sont
     // immuables : secureHeaders() ci-dessus plante sinon en tentant de les
-    // compléter. On reconstruit une réponse avec des en-têtes modifiables.
-    return new Response(page.body, { status: page.status, statusText: page.statusText, headers: page.headers });
+    // compléter. sansCache() reconstruit une réponse avec des en-têtes modifiables.
+    return sansCache(page);
+  }
+  if (reponse.headers.get("content-type")?.includes("text/html")) {
+    return sansCache(reponse);
   }
   return reponse;
 });

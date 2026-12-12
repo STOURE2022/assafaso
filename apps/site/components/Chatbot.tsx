@@ -39,22 +39,26 @@ function idUnique(): string {
   return `msg-${compteurId}`;
 }
 
-/** Mascotte ASOFASO aux couleurs de la charte (remplace un pictogramme générique). */
-function MascotteAsofaso({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
-      <rect x="14" y="22" width="5" height="22" rx="2.5" fill="#C9A45C" />
-      <rect x="81" y="22" width="5" height="22" rx="2.5" fill="#C9A45C" />
-      <rect x="10" y="38" width="10" height="26" rx="5" fill="#E3E8E4" />
-      <rect x="80" y="38" width="10" height="26" rx="5" fill="#E3E8E4" />
-      <rect x="18" y="25" width="64" height="52" rx="24" fill="#FFFFFF" />
-      <path d="M35 25H65C65 21 58 19 50 19C42 19 35 21 35 25Z" fill="#145C42" />
-      <rect x="25" y="34" width="50" height="34" rx="15" fill="#0E4430" />
-      <path d="M33 48C33 44 43 44 43 48" stroke="#C9A45C" strokeWidth="4" strokeLinecap="round" />
-      <path d="M57 48C57 44 67 44 67 48" stroke="#C9A45C" strokeWidth="4" strokeLinecap="round" />
-      <path d="M43 56C45 60 55 60 57 56" stroke="#C9A45C" strokeWidth="3.5" strokeLinecap="round" />
-    </svg>
-  );
+/** Visage de l'assistant : photo d'une membre de l'équipe ASOFASO, consentante. */
+function AvatarAssistant({ className }: { className?: string }) {
+  return <img src="/assistant-asofaso.jpg" alt="Assistante ASOFASO" className={`rounded-full object-cover ${className ?? ""}`} />;
+}
+
+const TAILLE_BOUTON = 64;
+const MARGE_ECRAN = 8;
+const SEUIL_GLISSER_PX = 4;
+
+interface PositionGlissee {
+  x: number;
+  y: number;
+}
+
+interface SuiviGlissement {
+  pointerId: number;
+  offsetX: number;
+  offsetY: number;
+  startX: number;
+  startY: number;
 }
 
 function BulleEnTrainDecrire() {
@@ -79,9 +83,12 @@ export function Chatbot() {
   const [suggestions, setSuggestions] = useState<EntreeFaq[]>(suggestionsInitiales);
   const [saisie, setSaisie] = useState("");
   const [enTrainDecrire, setEnTrainDecrire] = useState(false);
+  const [posBouton, setPosBouton] = useState<PositionGlissee | null>(null);
   const finDesMessages = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idsDejaProposes = useRef<Set<string>>(new Set(IDS_SUGGESTIONS_INITIALES));
+  const glissementRef = useRef<SuiviGlissement | null>(null);
+  const aBougeRef = useRef(false);
 
   useEffect(() => {
     finDesMessages.current?.scrollIntoView({ behavior: "smooth" });
@@ -130,6 +137,63 @@ export function Chatbot() {
     }
   }
 
+  function surPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    glissementRef.current = {
+      pointerId: e.pointerId,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      startX: e.clientX,
+      startY: e.clientY,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function surPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const g = glissementRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < SEUIL_GLISSER_PX) return;
+
+    aBougeRef.current = true;
+    const x = Math.min(Math.max(MARGE_ECRAN, e.clientX - g.offsetX), window.innerWidth - TAILLE_BOUTON - MARGE_ECRAN);
+    const y = Math.min(Math.max(MARGE_ECRAN, e.clientY - g.offsetY), window.innerHeight - TAILLE_BOUTON - MARGE_ECRAN);
+    setPosBouton({ x, y });
+  }
+
+  function surPointerUp() {
+    glissementRef.current = null;
+  }
+
+  function surClicBouton() {
+    if (aBougeRef.current) {
+      aBougeRef.current = false;
+      return;
+    }
+    basculer();
+  }
+
+  /** Repositionne la fenêtre près de la bulle une fois qu'elle a été déplacée, en restant dans l'écran. */
+  function styleFenetre(): React.CSSProperties | undefined {
+    if (!posBouton || typeof window === "undefined") return undefined;
+
+    const style: React.CSSProperties = { position: "fixed" };
+    const espace = 12;
+
+    if (posBouton.y > window.innerHeight / 2) {
+      style.bottom = window.innerHeight - posBouton.y + espace;
+    } else {
+      style.top = posBouton.y + TAILLE_BOUTON + espace;
+    }
+
+    if (posBouton.x > window.innerWidth / 2) {
+      style.right = Math.max(MARGE_ECRAN, window.innerWidth - posBouton.x - TAILLE_BOUTON);
+    } else {
+      style.left = posBouton.x;
+    }
+
+    return style;
+  }
+
   function poserQuestion(question: string) {
     const texte = question.trim();
     if (!texte) return;
@@ -147,13 +211,16 @@ export function Chatbot() {
   }
 
   return (
-    <div className="fixed bottom-5 right-4 sm:right-6 z-50">
+    <div className={posBouton ? "z-50" : "fixed bottom-5 right-4 sm:right-6 z-50"}>
       {ouvert && (
-        <div className="mb-3 w-[min(92vw,380px)] h-[min(70vh,540px)] rounded-2xl bg-white border border-brand-cream shadow-lift flex flex-col overflow-hidden">
+        <div
+          style={styleFenetre()}
+          className={`${posBouton ? "" : "mb-3"} w-[min(92vw,380px)] h-[min(70vh,540px)] rounded-2xl bg-white border border-brand-cream shadow-lift flex flex-col overflow-hidden`}
+        >
           <div className="bg-gradient-to-br from-brand-deep to-brand-dark text-white px-4 py-3.5 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-white/10 border border-brand-gold/30 flex items-center justify-center shrink-0">
-                <MascotteAsofaso className="w-6 h-6" />
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-brand-gold/30 shrink-0">
+                <AvatarAssistant className="w-full h-full" />
               </div>
               <div>
                 <span className="block font-heading font-bold text-sm leading-tight">Assistant ASOFASO</span>
@@ -225,13 +292,18 @@ export function Chatbot() {
 
       <button
         type="button"
-        onClick={basculer}
-        className={`relative overflow-hidden w-16 h-16 rounded-full bg-brand-deep shadow-lift border-[3px] border-white flex items-center justify-center hover:bg-brand-secondary transition ${
+        onClick={surClicBouton}
+        onPointerDown={surPointerDown}
+        onPointerMove={surPointerMove}
+        onPointerUp={surPointerUp}
+        onPointerCancel={surPointerUp}
+        style={{ touchAction: "none", ...(posBouton ? { position: "fixed", left: posBouton.x, top: posBouton.y } : undefined) }}
+        className={`relative overflow-hidden w-16 h-16 rounded-full bg-brand-deep shadow-lift border-[3px] border-white flex items-center justify-center hover:bg-brand-secondary transition cursor-grab active:cursor-grabbing ${
           ouvert ? "" : "chatbot-scintille"
         }`}
         aria-label={ouvert ? "Fermer l'assistant ASOFASO" : "Ouvrir l'assistant ASOFASO"}
       >
-        <MascotteAsofaso className="w-9 h-9" />
+        <AvatarAssistant className="w-full h-full" />
       </button>
     </div>
   );
