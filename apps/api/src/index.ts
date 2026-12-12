@@ -120,6 +120,10 @@ app.route("/api/site/parametres", parametresSiteRouter);
 function sansCache(reponse: Response): Response {
   const headers = new Headers(reponse.headers);
   headers.set("Cache-Control", "no-store");
+  // `Cache-Control` seul ne suffit pas toujours à empêcher le cache Cloudflare
+  // (constaté : CF-Cache-Status restait "HIT" malgré "no-store"). `CDN-Cache-Control`
+  // cible spécifiquement la mise en cache côté edge Cloudflare, en plus du navigateur.
+  headers.set("CDN-Cache-Control", "no-store");
   return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers });
 }
 
