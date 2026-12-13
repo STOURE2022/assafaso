@@ -7,6 +7,26 @@ import { useNavCompteurs, type NavCompteurs } from "../hooks/useNavCompteurs";
 import { urlLogo, useLogoSite } from "../hooks/useLogoSite";
 import type { Utilisateur } from "../hooks/useSession";
 
+interface Categorie {
+  id: string;
+  titre: string;
+  icone: string;
+  cles: string[];
+}
+
+// Regroupement purement visuel de la navigation (section 3 : la matrice des
+// droits par domaine reste inchangée, cf. domainesVisibles) — un domaine non
+// visible pour le rôle courant est simplement absent de sa catégorie.
+const CATEGORIES: Categorie[] = [
+  { id: "vue", titre: "Vue d'ensemble", icone: "📊", cles: ["tableau_de_bord"] },
+  { id: "adherents", titre: "Adhérents", icone: "👥", cles: ["comptes_personnes", "demandes_personnes", "eligibilite_dependants", "age_limite_famille"] },
+  { id: "finances", titre: "Finances", icone: "💰", cles: ["paiements", "tresorerie", "releves_bancaires", "recus", "cagnottes"] },
+  { id: "communication", titre: "Relances & communication", icone: "📣", cles: ["relances", "messages_groupes"] },
+  { id: "deces", titre: "Décès & assemblées", icone: "🕊️", cles: ["dossiers_deces", "assemblees"] },
+  { id: "site", titre: "Site public", icone: "🌐", cles: ["site_dirigeants", "site_contenu", "site_contacts", "site_demandes_adhesion"] },
+  { id: "administration", titre: "Administration", icone: "⚙️", cles: ["exports", "parametres"] },
+];
+
 function cheminDomaine(cle: string): string | null {
   if (cle === "tableau_de_bord") return "/";
   if (cle === "parametres") return "/parametres";
@@ -36,7 +56,10 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
   const { disponible: majDisponible, actualiser } = useServiceWorkerUpdate();
   const compteurs = useNavCompteurs();
   const [menuOuvert, setMenuOuvert] = useState(false);
+  const [categoriesRepliees, setCategoriesRepliees] = useState<Record<string, boolean>>({});
   const logoCheminR2 = useLogoSite();
+
+  const domainesParCle = new Map(domaines.map((d) => [d.cle, d]));
 
   async function deconnexion() {
     await onDeconnexion();
@@ -94,35 +117,65 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
           <div className="text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide px-3 py-1.5">
             Navigation — {LIBELLES_ROLES[utilisateur.role]}
           </div>
-          {domaines.map((d) => {
-            const chemin = cheminDomaine(d.cle);
-            const acces = d.acces[utilisateur.role];
+          {CATEGORIES.map((cat) => {
+            const items = cat.cles.map((cle) => domainesParCle.get(cle)).filter((d): d is NonNullable<typeof d> => Boolean(d));
+            if (items.length === 0) return null;
+            const repliee = !!categoriesRepliees[cat.id];
             return (
-              <div key={d.cle} className="flex items-center justify-between gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold">
-                {chemin ? (
-                  <NavLink
-                    to={chemin}
-                    className={({ isActive }) =>
-                      `flex-1 ${isActive ? "text-[var(--color-primary)]" : "text-[var(--color-text)]"}`
-                    }
-                  >
-                    {d.libelle}
-                  </NavLink>
-                ) : (
-                  <span className="flex-1 text-[var(--color-text-muted)]">{d.libelle}</span>
+              <div key={cat.id} className="mb-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCategoriesRepliees((r) => ({ ...r, [cat.id]: !r[cat.id] }));
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-muted)] bg-transparent border-none cursor-pointer hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)] transition"
+                >
+                  <span aria-hidden="true">{cat.icone}</span>
+                  <span className="flex-1 text-left">{cat.titre}</span>
+                  <span className={`transition-transform ${repliee ? "-rotate-90" : ""}`}>▾</span>
+                </button>
+                {!repliee && (
+                  <div className="flex flex-col gap-0.5 pb-1">
+                    {items.map((d) => {
+                      const chemin = cheminDomaine(d.cle);
+                      const acces = d.acces[utilisateur.role];
+                      return (
+                        <div key={d.cle} className="flex items-center gap-1.5">
+                          {chemin ? (
+                            <NavLink
+                              to={chemin}
+                              className={({ isActive }) =>
+                                `flex-1 flex items-center justify-between gap-1.5 pl-[9px] pr-3 py-2 rounded-lg text-sm font-semibold no-underline border-l-[3px] transition ${
+                                  isActive
+                                    ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)] border-[var(--color-primary)]"
+                                    : "text-[var(--color-text)] border-transparent hover:bg-[var(--color-surface-2)]"
+                                }`
+                              }
+                            >
+                              <span className="flex-1">{d.libelle}</span>
+                              {!!compteurs[d.cle as keyof NavCompteurs] && (
+                                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--color-danger)] text-white text-[11px] font-extrabold flex items-center justify-center flex-none">
+                                  {compteurs[d.cle as keyof NavCompteurs]! > 99 ? "99+" : compteurs[d.cle as keyof NavCompteurs]}
+                                </span>
+                              )}
+                              {acces === "L" && (
+                                <span className="text-[11px] font-bold text-[var(--color-text-muted)] bg-[var(--color-surface-2)] rounded-full px-2 py-0.5">
+                                  lecture
+                                </span>
+                              )}
+                            </NavLink>
+                          ) : (
+                            <div className="flex-1 flex items-center justify-between gap-1.5 pl-[9px] pr-3 py-2 rounded-lg text-sm font-semibold border-l-[3px] border-transparent text-[var(--color-text-muted)]">
+                              <span className="flex-1">{d.libelle}</span>
+                              <span className="text-[11px] text-[var(--color-text-muted)]">bientôt</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
-                {!!compteurs[d.cle as keyof NavCompteurs] && (
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--color-danger)] text-white text-[11px] font-extrabold flex items-center justify-center flex-none">
-                    {compteurs[d.cle as keyof NavCompteurs]! > 99 ? "99+" : compteurs[d.cle as keyof NavCompteurs]}
-                  </span>
-                )}
-                {acces === "L" ? (
-                  <span className="text-[11px] font-bold text-[var(--color-text-muted)] bg-[var(--color-surface-2)] rounded-full px-2 py-0.5">
-                    lecture
-                  </span>
-                ) : !chemin ? (
-                  <span className="text-[11px] text-[var(--color-text-muted)]">bientôt</span>
-                ) : null}
               </div>
             );
           })}
