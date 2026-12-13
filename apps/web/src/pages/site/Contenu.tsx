@@ -645,6 +645,84 @@ function OngletActualites({ peutEcrire }: { peutEcrire: boolean }) {
 interface ParametresSite {
   photoAccueilCheminR2: string | null;
   logoCheminR2: string | null;
+  facebookUrl: string | null;
+  twitterUrl: string | null;
+  instagramUrl: string | null;
+  tiktokUrl: string | null;
+  youtubeUrl: string | null;
+}
+
+const RESEAUX_SOCIAUX = [
+  { champ: "facebookUrl", icone: "📘", libelle: "Facebook", exemple: "https://facebook.com/asofaso" },
+  { champ: "twitterUrl", icone: "✖️", libelle: "X (Twitter)", exemple: "https://x.com/asofaso" },
+  { champ: "instagramUrl", icone: "📷", libelle: "Instagram", exemple: "https://instagram.com/asofaso" },
+  { champ: "tiktokUrl", icone: "🎵", libelle: "TikTok", exemple: "https://tiktok.com/@asofaso" },
+  { champ: "youtubeUrl", icone: "▶️", libelle: "YouTube", exemple: "https://youtube.com/@asofaso" },
+] as const satisfies ReadonlyArray<{ champ: keyof ParametresSite; icone: string; libelle: string; exemple: string }>;
+
+function BlocReseauxSociaux({
+  peutEcrire,
+  parametres,
+  onChange,
+}: {
+  peutEcrire: boolean;
+  parametres: ParametresSite;
+  onChange: (maj: Partial<ParametresSite>) => void;
+}) {
+  const [brouillon, setBrouillon] = useState(parametres);
+  const [enCours, setEnCours] = useState(false);
+  const [enregistre, setEnregistre] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  async function enregistrer() {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const corps = Object.fromEntries(RESEAUX_SOCIAUX.map(({ champ }) => [champ, brouillon[champ]?.trim() || null]));
+      await api("/site/parametres", { method: "PUT", body: JSON.stringify(corps) });
+      onChange(corps);
+      setEnregistre(true);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-[var(--color-text-muted)] m-0">
+        Affichés sur la page d&apos;accueil du site public. Laissez vide pour masquer un réseau.
+      </p>
+      <ErreurLigne erreur={erreur} />
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-3">
+        {RESEAUX_SOCIAUX.map(({ champ, icone, libelle, exemple }) => (
+          <label key={champ} className="flex flex-col gap-1.5 text-sm font-semibold">
+            {icone} {libelle}
+            <input
+              type="url"
+              placeholder={exemple}
+              disabled={!peutEcrire}
+              value={brouillon[champ] ?? ""}
+              onChange={(e) => {
+                setBrouillon((b) => ({ ...b, [champ]: e.target.value }));
+                setEnregistre(false);
+              }}
+              className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm disabled:opacity-60"
+            />
+          </label>
+        ))}
+        {peutEcrire && (
+          <div className="flex items-center gap-3">
+            <Button onClick={enregistrer} disabled={enCours}>
+              {enCours ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+            {enregistre && <span className="text-xs text-[var(--color-success)] font-bold">Mis à jour.</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function BlocImageParametre({
@@ -790,6 +868,14 @@ function OngletAccueil({ peutEcrire }: { peutEcrire: boolean }) {
           texteSupprimer="Retirer la photo d'accueil et revenir à l'encart par défaut ?"
           valeur={parametres.photoAccueilCheminR2}
           onChange={(chemin) => setParametres((p) => (p ? { ...p, photoAccueilCheminR2: chemin } : p))}
+        />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold m-0 mb-2">🔗 Réseaux sociaux</h2>
+        <BlocReseauxSociaux
+          peutEcrire={peutEcrire}
+          parametres={parametres}
+          onChange={(maj) => setParametres((p) => (p ? { ...p, ...maj } : p))}
         />
       </div>
     </div>

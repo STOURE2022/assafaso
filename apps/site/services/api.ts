@@ -95,6 +95,18 @@ export async function obtenirLogo(): Promise<string | null> {
   return logoCheminR2;
 }
 
+export interface ReseauxSociaux {
+  facebookUrl: string | null;
+  twitterUrl: string | null;
+  instagramUrl: string | null;
+  tiktokUrl: string | null;
+  youtubeUrl: string | null;
+}
+
+export async function obtenirReseauxSociaux(): Promise<ReseauxSociaux> {
+  return api<ReseauxSociaux>("/parametres");
+}
+
 export async function listerContactsWhatsapp(): Promise<ContactWhatsapp[]> {
   const { resultats } = await api<{ resultats: ContactWhatsapp[] }>("/contacts-whatsapp");
   return resultats;

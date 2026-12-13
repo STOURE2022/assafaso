@@ -2,11 +2,17 @@ import Link from "next/link";
 import { ArrowRight, HandHeart, HeartHandshake, Phone, Scale, ShieldCheck, Siren } from "lucide-react";
 import { Reveal } from "../components/Reveal";
 import { DirigeantCard } from "../components/DirigeantCard";
-import { listerDirigeants, listerMissions, obtenirPhotoAccueil, urlMedia } from "../services/api";
+import { ReseauxSociaux } from "../components/ReseauxSociaux";
+import { listerDirigeants, listerMissions, obtenirPhotoAccueil, obtenirReseauxSociaux, urlMedia } from "../services/api";
 import { tarifsGaranties } from "../data/tarifsGaranties";
 
 export default async function Accueil() {
-  const [missions, dirigeants, photoAccueil] = await Promise.all([listerMissions(), listerDirigeants(), obtenirPhotoAccueil()]);
+  const [missions, dirigeants, photoAccueil, reseaux] = await Promise.all([
+    listerMissions(),
+    listerDirigeants(),
+    obtenirPhotoAccueil(),
+    obtenirReseauxSociaux(),
+  ]);
 
   return (
     <div>
@@ -14,6 +20,11 @@ export default async function Accueil() {
         <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-brand-secondary/5 blur-3xl" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+          <div className="flex items-center justify-end gap-2.5 mb-5">
+            <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-secondary">Suivez-nous</span>
+            <ReseauxSociaux reseaux={reseaux} />
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7 space-y-7">
               <h1 className="font-editorial font-semibold text-3xl sm:text-5xl lg:text-[50px] text-brand-deep leading-[1.14] tracking-tight">

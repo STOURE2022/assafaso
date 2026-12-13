@@ -920,5 +920,12 @@ export const parametresSite = sqliteTable("parametres_site", {
   id: integer("id").primaryKey(),
   photoAccueilCheminR2: text("photo_accueil_chemin_r2"),
   logoCheminR2: text("logo_chemin_r2"),
+  // Réseaux sociaux affichés sur le site vitrine (en-tête de la page d'accueil) :
+  // chaque champ est l'URL complète du profil, ou null si non renseigné/masqué.
+  facebookUrl: text("facebook_url"),
+  twitterUrl: text("twitter_url"),
+  instagramUrl: text("instagram_url"),
+  tiktokUrl: text("tiktok_url"),
+  youtubeUrl: text("youtube_url"),
   modifieLe: text("modifie_le"),
 });
