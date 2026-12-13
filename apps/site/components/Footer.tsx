@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Clock, Mail, MapPin, Phone, Siren } from "lucide-react";
-import { obtenirLogo, urlMedia } from "../services/api";
-import { tarifsGaranties } from "../data/tarifsGaranties";
+import { obtenirCelluleDeVeille, obtenirLogo, urlMedia } from "../services/api";
 
 export async function Footer() {
-  const logoCheminR2 = await obtenirLogo().catch(() => null);
+  const [logoCheminR2, celluleDeVeille] = await Promise.all([
+    obtenirLogo().catch(() => null),
+    obtenirCelluleDeVeille(),
+  ]);
 
   return (
     <footer className="bg-brand-deep text-white border-t border-brand-gold/25">
@@ -85,10 +87,10 @@ export async function Footer() {
         <div className="mt-8 pt-6 border-t border-white/15">
           <p className="flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-widest text-brand-gold mb-3">
             <Siren className="w-4 h-4" />
-            <span>Cellule de veille — {tarifsGaranties.asofaso.celluleDeVeille.disponibilite}</span>
+            <span>Cellule de veille — {celluleDeVeille.disponibilite}</span>
           </p>
           <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/85">
-            {tarifsGaranties.asofaso.celluleDeVeille.contacts.map((contact) => (
+            {celluleDeVeille.contacts.map((contact) => (
               <a key={contact.telHref} href={contact.telHref} className="hover:text-white underline">
                 {contact.nom} — {contact.telAffiche}
               </a>

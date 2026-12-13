@@ -18,6 +18,12 @@ function versReponse(ligne: typeof parametresSite.$inferSelect | undefined) {
     instagramUrl: ligne?.instagramUrl ?? null,
     tiktokUrl: ligne?.tiktokUrl ?? null,
     youtubeUrl: ligne?.youtubeUrl ?? null,
+    celluleVeilleDisponibilite: ligne?.celluleVeilleDisponibilite ?? "24h/24 et 7j/7",
+    celluleVeilleSoutien: ligne?.celluleVeilleSoutien ?? "physique,moral,matériel",
+    celluleVeilleContact1Nom: ligne?.celluleVeilleContact1Nom ?? null,
+    celluleVeilleContact1Tel: ligne?.celluleVeilleContact1Tel ?? null,
+    celluleVeilleContact2Nom: ligne?.celluleVeilleContact2Nom ?? null,
+    celluleVeilleContact2Tel: ligne?.celluleVeilleContact2Tel ?? null,
   };
 }
 
@@ -29,6 +35,12 @@ interface CorpsParametresSite {
   instagramUrl?: string | null;
   tiktokUrl?: string | null;
   youtubeUrl?: string | null;
+  celluleVeilleDisponibilite?: string | null;
+  celluleVeilleSoutien?: string | null;
+  celluleVeilleContact1Nom?: string | null;
+  celluleVeilleContact1Tel?: string | null;
+  celluleVeilleContact2Nom?: string | null;
+  celluleVeilleContact2Tel?: string | null;
 }
 
 parametresSiteRouter.get("/", async (c) => {
@@ -55,6 +67,12 @@ parametresSiteRouter.put("/", exigerEcriture, async (c) => {
   if ("instagramUrl" in body) maj.instagramUrl = body.instagramUrl ?? null;
   if ("tiktokUrl" in body) maj.tiktokUrl = body.tiktokUrl ?? null;
   if ("youtubeUrl" in body) maj.youtubeUrl = body.youtubeUrl ?? null;
+  if ("celluleVeilleDisponibilite" in body) maj.celluleVeilleDisponibilite = body.celluleVeilleDisponibilite || "24h/24 et 7j/7";
+  if ("celluleVeilleSoutien" in body) maj.celluleVeilleSoutien = body.celluleVeilleSoutien || "physique,moral,matériel";
+  if ("celluleVeilleContact1Nom" in body) maj.celluleVeilleContact1Nom = body.celluleVeilleContact1Nom ?? null;
+  if ("celluleVeilleContact1Tel" in body) maj.celluleVeilleContact1Tel = body.celluleVeilleContact1Tel ?? null;
+  if ("celluleVeilleContact2Nom" in body) maj.celluleVeilleContact2Nom = body.celluleVeilleContact2Nom ?? null;
+  if ("celluleVeilleContact2Tel" in body) maj.celluleVeilleContact2Tel = body.celluleVeilleContact2Tel ?? null;
 
   if (existant) {
     await db.update(parametresSite).set(maj).where(eq(parametresSite.id, 1));

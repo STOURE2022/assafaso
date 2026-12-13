@@ -650,6 +650,12 @@ interface ParametresSite {
   instagramUrl: string | null;
   tiktokUrl: string | null;
   youtubeUrl: string | null;
+  celluleVeilleDisponibilite: string;
+  celluleVeilleSoutien: string;
+  celluleVeilleContact1Nom: string | null;
+  celluleVeilleContact1Tel: string | null;
+  celluleVeilleContact2Nom: string | null;
+  celluleVeilleContact2Tel: string | null;
 }
 
 const RESEAUX_SOCIAUX = [
@@ -714,6 +720,82 @@ function BlocReseauxSociaux({
         ))}
         {peutEcrire && (
           <div className="flex items-center gap-3">
+            <Button onClick={enregistrer} disabled={enCours}>
+              {enCours ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+            {enregistre && <span className="text-xs text-[var(--color-success)] font-bold">Mis à jour.</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const CHAMPS_CELLULE_VEILLE: Array<{ champ: keyof ParametresSite; libelle: string; placeholder: string }> = [
+  { champ: "celluleVeilleDisponibilite", libelle: "Disponibilité", placeholder: "24h/24 et 7j/7" },
+  { champ: "celluleVeilleSoutien", libelle: "Type de soutien (séparés par des virgules)", placeholder: "physique,moral,matériel" },
+  { champ: "celluleVeilleContact1Nom", libelle: "Contact 1 — nom", placeholder: "Prénom NOM" },
+  { champ: "celluleVeilleContact1Tel", libelle: "Contact 1 — téléphone", placeholder: "06 09 36 62 42" },
+  { champ: "celluleVeilleContact2Nom", libelle: "Contact 2 — nom", placeholder: "Prénom NOM" },
+  { champ: "celluleVeilleContact2Tel", libelle: "Contact 2 — téléphone", placeholder: "07 53 37 77 02" },
+];
+
+function BlocCelluleDeVeille({
+  peutEcrire,
+  parametres,
+  onChange,
+}: {
+  peutEcrire: boolean;
+  parametres: ParametresSite;
+  onChange: (maj: Partial<ParametresSite>) => void;
+}) {
+  const [brouillon, setBrouillon] = useState(parametres);
+  const [enCours, setEnCours] = useState(false);
+  const [enregistre, setEnregistre] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  async function enregistrer() {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const corps = Object.fromEntries(
+        CHAMPS_CELLULE_VEILLE.map(({ champ }) => [champ, (brouillon[champ] as string | null)?.trim() || null])
+      );
+      await api("/site/parametres", { method: "PUT", body: JSON.stringify(corps) });
+      onChange(corps);
+      setEnregistre(true);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-[var(--color-text-muted)] m-0">
+        Bloc affiché sur l&apos;accueil, le contact et le pied de page du site public, en cas de décès d&apos;un adhérent.
+      </p>
+      <ErreurLigne erreur={erreur} />
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {CHAMPS_CELLULE_VEILLE.map(({ champ, libelle, placeholder }) => (
+          <label key={champ} className="flex flex-col gap-1.5 text-sm font-semibold">
+            {libelle}
+            <input
+              type="text"
+              placeholder={placeholder}
+              disabled={!peutEcrire}
+              value={brouillon[champ] ?? ""}
+              onChange={(e) => {
+                setBrouillon((b) => ({ ...b, [champ]: e.target.value }));
+                setEnregistre(false);
+              }}
+              className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm disabled:opacity-60"
+            />
+          </label>
+        ))}
+        {peutEcrire && (
+          <div className="flex items-center gap-3 sm:col-span-2">
             <Button onClick={enregistrer} disabled={enCours}>
               {enCours ? "Enregistrement…" : "Enregistrer"}
             </Button>
@@ -873,6 +955,14 @@ function OngletAccueil({ peutEcrire }: { peutEcrire: boolean }) {
       <div>
         <h2 className="text-base font-extrabold m-0 mb-2">🔗 Réseaux sociaux</h2>
         <BlocReseauxSociaux
+          peutEcrire={peutEcrire}
+          parametres={parametres}
+          onChange={(maj) => setParametres((p) => (p ? { ...p, ...maj } : p))}
+        />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold m-0 mb-2">🚨 Cellule de veille</h2>
+        <BlocCelluleDeVeille
           peutEcrire={peutEcrire}
           parametres={parametres}
           onChange={(maj) => setParametres((p) => (p ? { ...p, ...maj } : p))}

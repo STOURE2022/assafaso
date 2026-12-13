@@ -3,15 +3,15 @@ import { ArrowRight, HandHeart, HeartHandshake, Phone, Scale, ShieldCheck, Siren
 import { Reveal } from "../components/Reveal";
 import { DirigeantCard } from "../components/DirigeantCard";
 import { ReseauxSociaux } from "../components/ReseauxSociaux";
-import { listerDirigeants, listerMissions, obtenirPhotoAccueil, obtenirReseauxSociaux, urlMedia } from "../services/api";
-import { tarifsGaranties } from "../data/tarifsGaranties";
+import { listerDirigeants, listerMissions, obtenirCelluleDeVeille, obtenirPhotoAccueil, obtenirReseauxSociaux, urlMedia } from "../services/api";
 
 export default async function Accueil() {
-  const [missions, dirigeants, photoAccueil, reseaux] = await Promise.all([
+  const [missions, dirigeants, photoAccueil, reseaux, celluleDeVeille] = await Promise.all([
     listerMissions(),
     listerDirigeants(),
     obtenirPhotoAccueil(),
     obtenirReseauxSociaux(),
+    obtenirCelluleDeVeille(),
   ]);
 
   return (
@@ -178,16 +178,16 @@ export default async function Accueil() {
               </div>
               <div>
                 <h2 className="font-heading font-bold text-brand-deep">
-                  Cellule de veille — {tarifsGaranties.asofaso.celluleDeVeille.disponibilite}
+                  Cellule de veille — {celluleDeVeille.disponibilite}
                 </h2>
                 <p className="text-sm text-brand-text mt-1 leading-relaxed max-w-xl">
                   En cas de décès d&apos;un adhérent, en France ou hors de France, une cellule de veille apporte un
-                  soutien {tarifsGaranties.asofaso.celluleDeVeille.soutien.join(", ")}.
+                  soutien {celluleDeVeille.soutien.join(", ")}.
                 </p>
               </div>
             </div>
             <div className="flex flex-col sm:items-end gap-2 shrink-0">
-              {tarifsGaranties.asofaso.celluleDeVeille.contacts.map((contact) => (
+              {celluleDeVeille.contacts.map((contact) => (
                 <a key={contact.telHref} href={contact.telHref} className="inline-flex items-center gap-2 text-sm font-heading font-semibold text-brand-deep hover:text-brand-secondary transition no-underline">
                   <Phone className="w-4 h-4 text-brand-gold" />
                   <span>{contact.nom} — {contact.telAffiche}</span>

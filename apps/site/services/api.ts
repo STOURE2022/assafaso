@@ -103,6 +103,49 @@ export interface ReseauxSociaux {
   youtubeUrl: string | null;
 }
 
+export interface ContactCelluleVeille {
+  nom: string;
+  telAffiche: string;
+  telHref: string;
+}
+
+export interface CelluleDeVeille {
+  disponibilite: string;
+  soutien: string[];
+  contacts: ContactCelluleVeille[];
+}
+
+function telVersHref(tel: string): string {
+  const chiffres = tel.replace(/[^\d+]/g, "");
+  return `tel:${chiffres.startsWith("0") ? `+33${chiffres.slice(1)}` : chiffres}`;
+}
+
+export async function obtenirCelluleDeVeille(): Promise<CelluleDeVeille> {
+  const donnees = await api<{
+    celluleVeilleDisponibilite: string;
+    celluleVeilleSoutien: string;
+    celluleVeilleContact1Nom: string | null;
+    celluleVeilleContact1Tel: string | null;
+    celluleVeilleContact2Nom: string | null;
+    celluleVeilleContact2Tel: string | null;
+  }>("/parametres");
+
+  const contacts: ContactCelluleVeille[] = [
+    donnees.celluleVeilleContact1Nom && donnees.celluleVeilleContact1Tel
+      ? { nom: donnees.celluleVeilleContact1Nom, telAffiche: donnees.celluleVeilleContact1Tel, telHref: telVersHref(donnees.celluleVeilleContact1Tel) }
+      : null,
+    donnees.celluleVeilleContact2Nom && donnees.celluleVeilleContact2Tel
+      ? { nom: donnees.celluleVeilleContact2Nom, telAffiche: donnees.celluleVeilleContact2Tel, telHref: telVersHref(donnees.celluleVeilleContact2Tel) }
+      : null,
+  ].filter((c): c is ContactCelluleVeille => c !== null);
+
+  return {
+    disponibilite: donnees.celluleVeilleDisponibilite,
+    soutien: donnees.celluleVeilleSoutien.split(",").map((s) => s.trim()).filter(Boolean),
+    contacts,
+  };
+}
+
 export async function obtenirReseauxSociaux(): Promise<ReseauxSociaux> {
   return api<ReseauxSociaux>("/parametres");
 }

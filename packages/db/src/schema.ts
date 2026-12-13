@@ -927,5 +927,15 @@ export const parametresSite = sqliteTable("parametres_site", {
   instagramUrl: text("instagram_url"),
   tiktokUrl: text("tiktok_url"),
   youtubeUrl: text("youtube_url"),
+  // Cellule de veille (décès d'un adhérent) affichée sur le site vitrine :
+  // soutien stocké en texte séparé par virgules (ex. "physique,moral,matériel"),
+  // reconstitué en liste côté site. Valeurs par défaut = contenu déjà publié,
+  // pour ne rien changer tant que l'admin n'a pas explicitement modifié.
+  celluleVeilleDisponibilite: text("cellule_veille_disponibilite").notNull().default("24h/24 et 7j/7"),
+  celluleVeilleSoutien: text("cellule_veille_soutien").notNull().default("physique,moral,matériel"),
+  celluleVeilleContact1Nom: text("cellule_veille_contact1_nom").default("Cheick Mamadou TRAORÉ"),
+  celluleVeilleContact1Tel: text("cellule_veille_contact1_tel").default("06 09 36 62 42"),
+  celluleVeilleContact2Nom: text("cellule_veille_contact2_nom").default("Souleymane SACKO"),
+  celluleVeilleContact2Tel: text("cellule_veille_contact2_tel").default("07 53 37 77 02"),
   modifieLe: text("modifie_le"),
 });

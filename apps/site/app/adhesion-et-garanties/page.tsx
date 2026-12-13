@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CalendarClock, Euro, HeartHandshake, Phone, ShieldCheck, Siren } from "lucide-react";
 import { Reveal } from "../../components/Reveal";
 import { tarifsGaranties } from "../../data/tarifsGaranties";
+import { obtenirCelluleDeVeille } from "../../services/api";
 
 export const metadata: Metadata = { title: "Adhésion et garanties" };
 
@@ -9,8 +10,9 @@ function euros(montant: number): string {
   return montant.toLocaleString("fr-FR") + " €";
 }
 
-export default function AdhesionEtGaranties() {
+export default async function AdhesionEtGaranties() {
   const { asofaso, laVoieEternelle, tableauRecapitulatif, calendrierDeduit } = tarifsGaranties;
+  const celluleDeVeille = await obtenirCelluleDeVeille();
 
   return (
     <div>
@@ -70,17 +72,17 @@ export default function AdhesionEtGaranties() {
                 <div className="flex items-center gap-2.5">
                   <Siren className="w-5 h-5 text-brand-gold" />
                   <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-gold">
-                    Cellule de veille — {asofaso.celluleDeVeille.disponibilite}
+                    Cellule de veille — {celluleDeVeille.disponibilite}
                   </span>
                 </div>
                 <h2 className="font-editorial font-semibold text-2xl sm:text-3xl">En cas de décès d&apos;un adhérent, en France ou hors de France</h2>
                 <p className="text-sm sm:text-base text-white/85 leading-relaxed">
-                  Une cellule de veille active {asofaso.celluleDeVeille.disponibilite} apporte un soutien{" "}
-                  {asofaso.celluleDeVeille.soutien.join(", ")} à la famille.
+                  Une cellule de veille active {celluleDeVeille.disponibilite} apporte un soutien{" "}
+                  {celluleDeVeille.soutien.join(", ")} à la famille.
                 </p>
               </div>
               <div className="lg:col-span-5 space-y-3">
-                {asofaso.celluleDeVeille.contacts.map((contact) => (
+                {celluleDeVeille.contacts.map((contact) => (
                   <a
                     key={contact.telHref}
                     href={contact.telHref}
