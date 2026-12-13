@@ -17,7 +17,7 @@ export function ReseauxSociaux({ reseaux }: { reseaux: ReseauxSociauxType }) {
 
   return (
     <div className="flex items-center gap-3" aria-label="Réseaux sociaux ASOFASO">
-      {actifs.map((r) => (
+      {actifs.map((r, idx) => (
         <a
           key={r.champ}
           href={reseaux[r.champ]!}
@@ -25,7 +25,8 @@ export function ReseauxSociaux({ reseaux }: { reseaux: ReseauxSociauxType }) {
           rel="noopener noreferrer"
           aria-label={r.libelle}
           title={r.libelle}
-          className={`${r.taille} rounded-full overflow-hidden shadow-subtle hover:scale-110 transition-transform shrink-0`}
+          style={{ animationDelay: `${idx * 0.25}s` }}
+          className={`${r.taille} icone-reseau-brille rounded-full overflow-hidden hover:scale-110 transition-transform shrink-0`}
         >
           <img src={r.icone} alt="" className="w-full h-full object-cover" />
         </a>

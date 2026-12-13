@@ -96,3 +96,21 @@ body {
     animation: none;
   }
 }
+
+/* Léger scintillement des icônes réseaux sociaux (halo doré discret, en continu) */
+@keyframes icone-reseau-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(201, 164, 92, 0.45), var(--shadow-subtle);
+  }
+  50% {
+    box-shadow: 0 0 6px 3px rgba(201, 164, 92, 0.35), var(--shadow-subtle);
+  }
+}
+.icone-reseau-brille {
+  animation: icone-reseau-pulse 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icone-reseau-brille {
+    animation: none;
+  }
+}

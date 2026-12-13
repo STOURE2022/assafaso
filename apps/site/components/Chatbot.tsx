@@ -64,7 +64,7 @@ interface SuiviGlissement {
 function BulleEnTrainDecrire() {
   return (
     <div className="flex justify-start">
-      <div className="bg-white border border-brand-cream rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
+      <div className="bg-white border border-brand-gold/30 rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
         {[0, 1, 2].map((i) => (
           <span
             key={i}
@@ -215,7 +215,7 @@ export function Chatbot() {
       {ouvert && (
         <div
           style={styleFenetre()}
-          className={`${posBouton ? "" : "mb-3"} w-[min(92vw,380px)] h-[min(70vh,540px)] rounded-2xl bg-white border border-brand-cream shadow-lift flex flex-col overflow-hidden`}
+          className={`${posBouton ? "" : "mb-3"} w-[min(92vw,380px)] h-[min(70vh,540px)] rounded-2xl bg-white border-2 border-brand-gold/40 shadow-lift flex flex-col overflow-hidden`}
         >
           <div className="bg-gradient-to-br from-brand-deep to-brand-dark text-white px-4 py-3.5 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
@@ -240,7 +240,7 @@ export function Chatbot() {
               <div key={m.id} className={`flex ${m.auteur === "visiteur" ? "justify-end" : "justify-start"}`}>
                 <p
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line ${
-                    m.auteur === "visiteur" ? "bg-brand-deep text-white rounded-br-sm" : "bg-white border border-brand-cream text-brand-text rounded-bl-sm"
+                    m.auteur === "visiteur" ? "bg-brand-deep text-white rounded-br-sm" : "bg-white border border-brand-gold/30 text-brand-text rounded-bl-sm"
                   }`}
                 >
                   {m.texte}
