@@ -20,7 +20,7 @@ export default async function Accueil() {
         <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-brand-secondary/5 blur-3xl" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="flex items-center justify-end gap-2.5 mb-5">
+          <div className="flex items-center justify-center gap-2.5 mb-5">
             <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-secondary">Suivez-nous</span>
             <ReseauxSociaux reseaux={reseaux} />
           </div>
