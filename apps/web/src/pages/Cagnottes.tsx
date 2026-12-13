@@ -88,7 +88,7 @@ export function Cagnottes({ utilisateur }: { utilisateur: Utilisateur }) {
         <div>
           <h1 className="text-2xl font-extrabold m-0">Cagnottes de solidarité</h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1.5 max-w-lg">
-            Collectes ponctuelles pour un adhérent ou un foyer en difficulté, liées ou non à un dossier de décès.
+            Collectes ponctuelles pour des actions solidaires, pour un adhérent ou pour un foyer en difficulté, liées ou non à un dossier de décès.
           </p>
         </div>
         <div className="flex gap-2">
