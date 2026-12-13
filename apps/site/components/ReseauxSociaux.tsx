@@ -1,12 +1,14 @@
 import type { ReseauxSociaux as ReseauxSociauxType } from "../services/api";
 
+const TAILLE_DEFAUT = "w-9 h-9";
+
 const RESEAUX = [
-  { champ: "facebookUrl", icone: "/reseaux/facebook.png", libelle: "Facebook" },
-  { champ: "twitterUrl", icone: "/reseaux/x.png", libelle: "X (Twitter)" },
-  { champ: "instagramUrl", icone: "/reseaux/instagram.png", libelle: "Instagram" },
-  { champ: "tiktokUrl", icone: "/reseaux/tiktok.png", libelle: "TikTok" },
-  { champ: "youtubeUrl", icone: "/reseaux/youtube.png", libelle: "YouTube" },
-] as const satisfies ReadonlyArray<{ champ: keyof ReseauxSociauxType; icone: string; libelle: string }>;
+  { champ: "facebookUrl", icone: "/reseaux/facebook.png", libelle: "Facebook", taille: TAILLE_DEFAUT },
+  { champ: "twitterUrl", icone: "/reseaux/x.png", libelle: "X (Twitter)", taille: TAILLE_DEFAUT },
+  { champ: "instagramUrl", icone: "/reseaux/instagram.png", libelle: "Instagram", taille: TAILLE_DEFAUT },
+  { champ: "tiktokUrl", icone: "/reseaux/tiktok.png", libelle: "TikTok", taille: TAILLE_DEFAUT },
+  { champ: "youtubeUrl", icone: "/reseaux/youtube.png", libelle: "YouTube", taille: "w-12 h-12" },
+] as const satisfies ReadonlyArray<{ champ: keyof ReseauxSociauxType; icone: string; libelle: string; taille: string }>;
 
 /** N'affiche que les réseaux dont l'URL est renseignée côté admin ; rien si aucun. */
 export function ReseauxSociaux({ reseaux }: { reseaux: ReseauxSociauxType }) {
@@ -23,7 +25,7 @@ export function ReseauxSociaux({ reseaux }: { reseaux: ReseauxSociauxType }) {
           rel="noopener noreferrer"
           aria-label={r.libelle}
           title={r.libelle}
-          className="w-9 h-9 rounded-full overflow-hidden shadow-subtle hover:scale-110 transition-transform shrink-0"
+          className={`${r.taille} rounded-full overflow-hidden shadow-subtle hover:scale-110 transition-transform shrink-0`}
         >
           <img src={r.icone} alt="" className="w-full h-full object-cover" />
         </a>
