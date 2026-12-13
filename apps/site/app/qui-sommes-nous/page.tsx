@@ -6,10 +6,30 @@ import { listerMissions } from "../../services/api";
 export const metadata: Metadata = { title: "Qui sommes-nous" };
 
 const PILIERS = [
-  { Icone: Users, titre: "Caractère social", texte: "Une vocation d'accompagnement et de soutien concret auprès des familles et des personnes vulnérables." },
-  { Icone: Award, titre: "But non lucratif", texte: "L'intégralité des ressources est dédiée aux missions sociales et au fonctionnement statutaire." },
-  { Icone: Gavel, titre: "Fonctionnement démocratique", texte: "Les décisions majeures et l'approbation des nouvelles adhésions sont soumises à l'Assemblée Générale." },
-  { Icone: FileText, titre: "Historique détaillé", texte: "La date précise de déclaration et les archives historiques seront complétées depuis les statuts déposés." },
+  {
+    Icone: Users,
+    titre: "Caractère social",
+    texte: "Une vocation d'accompagnement et de soutien concret auprès des familles et des personnes vulnérables.",
+    photo: "/principes/caractere-social.jpg",
+  },
+  {
+    Icone: Award,
+    titre: "But non lucratif",
+    texte: "L'intégralité des ressources est dédiée aux missions sociales et au fonctionnement statutaire.",
+    photo: "/principes/but-non-lucratif.jpg",
+  },
+  {
+    Icone: Gavel,
+    titre: "Fonctionnement démocratique",
+    texte: "Les décisions majeures et l'approbation des nouvelles adhésions sont soumises à l'Assemblée Générale.",
+    photo: "/principes/fonctionnement-democratique.jpg",
+  },
+  {
+    Icone: FileText,
+    titre: "Historique détaillé",
+    texte: "La date précise de déclaration et les archives historiques seront complétées depuis les statuts déposés.",
+    photo: "/principes/historique-detaille.jpg",
+  },
 ];
 
 export default async function QuiSommesNous() {
@@ -43,10 +63,20 @@ export default async function QuiSommesNous() {
 
             <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
               {PILIERS.map((p) => (
-                <div key={p.titre} className="rounded-2xl bg-brand-beige/60 p-6 border border-brand-cream">
-                  <p.Icone className="w-6 h-6 text-brand-secondary mb-3" />
-                  <h3 className="font-heading font-bold text-base text-brand-deep">{p.titre}</h3>
-                  <p className="text-xs sm:text-sm text-brand-text mt-1.5 leading-relaxed">{p.texte}</p>
+                <div key={p.titre} className="relative h-56 rounded-2xl overflow-hidden shadow-card border border-brand-cream">
+                  <img src={p.photo} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-brand-ink/35 via-transparent to-brand-ink/50" />
+
+                  <div className="absolute top-3 left-3 right-3 inline-flex items-center gap-2 max-w-full rounded-full bg-brand-deep/95 pl-1.5 pr-3.5 py-1.5 shadow-subtle w-fit">
+                    <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                      <p.Icone className="w-4 h-4 text-brand-gold" />
+                    </span>
+                    <span className="font-heading font-bold text-xs text-white leading-tight">{p.titre}</span>
+                  </div>
+
+                  <div className="absolute bottom-3 left-3 right-3 rounded-2xl bg-[#F7F3E8]/95 backdrop-blur-sm px-3.5 py-2.5 shadow-subtle">
+                    <p className="text-[11px] sm:text-xs text-brand-ink text-center leading-relaxed">{p.texte}</p>
+                  </div>
                 </div>
               ))}
             </div>
