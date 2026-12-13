@@ -235,7 +235,7 @@ export function Chatbot() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-brand-beige/40">
+          <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#E7E0CC]">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.auteur === "visiteur" ? "justify-end" : "justify-start"}`}>
                 <p
