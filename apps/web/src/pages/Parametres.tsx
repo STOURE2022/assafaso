@@ -12,6 +12,7 @@ interface ParametresAssociation {
   numeroWero: string | null;
   tarifFamille: number;
   tarifIndividuel: number;
+  ageStandardMin: number;
   fraisAdhesionStandard: number;
   fraisAdhesionSenior: number;
   ageSeniorMin: number;
@@ -138,7 +139,9 @@ export function Parametres() {
             <dt className="text-[var(--color-text-muted)]">Tarif mensuel Individuel</dt>
             <dd className="font-semibold m-0">{euros(donnees.tarifIndividuel)}</dd>
             <dt className="text-[var(--color-text-muted)]">Frais d'adhésion standard</dt>
-            <dd className="font-semibold m-0">{euros(donnees.fraisAdhesionStandard)}</dd>
+            <dd className="font-semibold m-0">
+              {euros(donnees.fraisAdhesionStandard)} — {donnees.ageStandardMin} à {donnees.ageSeniorMin - 1} ans inclus
+            </dd>
             <dt className="text-[var(--color-text-muted)]">Droits d'entrée senior (personne seule)</dt>
             <dd className="font-semibold m-0">
               {euros(donnees.fraisAdhesionSenior)} — {donnees.ageSeniorMin} à {donnees.ageSeniorMax} ans inclus
@@ -179,6 +182,14 @@ export function Parametres() {
               min={0}
               value={centimesVersEntreeEuros(brouillon?.fraisAdhesionStandard ?? 0)}
               onChange={(e) => setBrouillon((b) => (b ? { ...b, fraisAdhesionStandard: entreeEurosVersCentimes(e.target.value) } : b))}
+            />
+            <Input
+              label="Âge standard — minimum (ans)"
+              aide={`Maximum automatique : âge senior minimum - 1, soit ${(brouillon?.ageSeniorMin ?? 1) - 1} an(s) actuellement.`}
+              type="number"
+              min={0}
+              value={brouillon?.ageStandardMin ?? 0}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, ageStandardMin: Number(e.target.value) } : b))}
             />
             <Input
               label="Droits d'entrée senior (€)"

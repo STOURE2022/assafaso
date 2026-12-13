@@ -56,6 +56,11 @@ export const parametresAssociation = sqliteTable("parametres_association", {
   numeroWero: text("numero_wero"),
   tarifFamille: integer("tarif_famille").notNull().default(1000),
   tarifIndividuel: integer("tarif_individuel").notNull().default(1000),
+  // Âge minimum pour le palier standard, à titre indicatif/affichage (symétrique
+  // à ageSeniorMin/Max ci-dessous) : le maximum du palier standard reste toujours
+  // "ageSeniorMin - 1", calculé automatiquement, jamais stocké. Ne change rien au
+  // calcul de fraisAdhesionSelonAge (packages/core), qui n'a pas de borne basse.
+  ageStandardMin: integer("age_standard_min").notNull().default(18),
   fraisAdhesionStandard: integer("frais_adhesion_standard").notNull().default(12000),
   // Droits d'entrée "senior" (mise à jour 2026) : une personne seule âgée de
   // ageSeniorMin à ageSeniorMax ans inclus, à son adhésion, doit régler ce

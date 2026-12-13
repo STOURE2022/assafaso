@@ -1,0 +1,1 @@
+ALTER TABLE `parametres_association` ADD `age_standard_min` integer DEFAULT 18 NOT NULL;

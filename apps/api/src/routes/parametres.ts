@@ -25,6 +25,7 @@ const CHAMPS_MODIFIABLES = [
   "numeroWero",
   "tarifFamille",
   "tarifIndividuel",
+  "ageStandardMin",
   "fraisAdhesionStandard",
   "fraisAdhesionSenior",
   "ageSeniorMin",
