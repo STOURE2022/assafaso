@@ -3,6 +3,7 @@ import { Fraunces, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { Chatbot } from "../components/Chatbot";
+import { SeulementAccueil } from "../components/SeulementAccueil";
 import "./globals.css";
 
 const fraunces = Fraunces({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-fraunces" });
@@ -24,7 +25,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-white text-brand-text font-sans antialiased selection:bg-brand-deep selection:text-white overflow-x-hidden flex flex-col min-h-screen">
         <Header />
         <main className="flex-1">{children}</main>
-        <Footer />
+        <SeulementAccueil>
+          <Footer />
+        </SeulementAccueil>
         <Chatbot />
       </body>
     </html>
