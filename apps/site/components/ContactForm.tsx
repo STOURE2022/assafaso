@@ -34,17 +34,17 @@ export function ContactForm() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="contact-name" className="block text-xs font-heading font-semibold text-brand-deep mb-1.5">Nom complet *</label>
-            <input id="contact-name" value={nom} onChange={(e) => setNom(e.target.value)} required placeholder="Votre nom et prénom" className="w-full rounded-xl bg-brand-beige/40 border border-brand-cream px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary" />
+            <input id="contact-name" value={nom} onChange={(e) => setNom(e.target.value)} required placeholder="Votre nom et prénom" className="w-full rounded-xl bg-brand-beige border border-brand-gold/30 px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary" />
           </div>
           <div>
             <label htmlFor="contact-email" className="block text-xs font-heading font-semibold text-brand-deep mb-1.5">Votre adresse e-mail *</label>
-            <input id="contact-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="vous@exemple.fr" className="w-full rounded-xl bg-brand-beige/40 border border-brand-cream px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary" />
+            <input id="contact-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="vous@exemple.fr" className="w-full rounded-xl bg-brand-beige border border-brand-gold/30 px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary" />
           </div>
         </div>
 
         <div>
           <label htmlFor="contact-subject" className="block text-xs font-heading font-semibold text-brand-deep mb-1.5">Objet de votre demande *</label>
-          <select id="contact-subject" value={objet} onChange={(e) => setObjet(e.target.value)} className="w-full rounded-xl bg-brand-beige/40 border border-brand-cream px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary">
+          <select id="contact-subject" value={objet} onChange={(e) => setObjet(e.target.value)} className="w-full rounded-xl bg-brand-beige border border-brand-gold/30 px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary">
             {OBJETS.map((o) => (
               <option key={o} value={o}>{o}</option>
             ))}
@@ -53,7 +53,7 @@ export function ContactForm() {
 
         <div>
           <label htmlFor="contact-message" className="block text-xs font-heading font-semibold text-brand-deep mb-1.5">Message *</label>
-          <textarea id="contact-message" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} required placeholder="Précisez votre demande…" className="w-full rounded-xl bg-brand-beige/40 border border-brand-cream px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary" />
+          <textarea id="contact-message" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} required placeholder="Précisez votre demande…" className="w-full rounded-xl bg-brand-beige border border-brand-gold/30 px-4 py-3 text-sm text-brand-ink focus:outline-none focus:border-brand-secondary" />
         </div>
 
         <button type="submit" className="btn-sheen w-full sm:w-auto px-7 py-3.5 rounded-xl bg-brand-deep text-white font-heading font-semibold text-sm hover:bg-brand-secondary transition inline-flex items-center justify-center gap-2 shadow-subtle">
