@@ -521,16 +521,30 @@ comptesRouter.put("/personnes/:id/lien-parente", exigerRole("Administrateur", "T
     return c.json({ erreur: "Le lien de parenté ne concerne que les personnes à charge." }, 400);
   }
 
+  const lienChange = personne.lienParente !== body.lienParente;
+  // Un changement de lien (ex. "Enfant" posé par erreur sur un conjoint, puis
+  // corrigé) invalide tout ce qui avait été calculé/décidé sous l'ancienne
+  // classification : sans ça, le statut "Non éligible (21 ans)", un sursis ou
+  // une régularisation restait figé après correction, même une fois le bon
+  // lien renseigné — rien dans le reste du code ne le remettait à zéro.
   await db
     .update(personnesTable)
-    .set({ lienParente: body.lienParente as (typeof LIENS_PARENTE)[number] })
+    .set({
+      lienParente: body.lienParente as (typeof LIENS_PARENTE)[number],
+      ...(lienChange && {
+        statutEligibiliteDependant: "Eligible" as const,
+        derniereAlerteEligibilite: "Aucune" as const,
+        sursisJusquau: null,
+        sursisUtilise: false,
+      }),
+    })
     .where(eq(personnesTable.id, id));
 
   await consignerAudit(c.env.DB, {
     utilisateurId: utilisateur.id,
     action: "personne.definir_lien_parente",
     cible: `personne:${id}`,
-    details: { lienParente: body.lienParente },
+    details: { lienParente: body.lienParente, eligibiliteReinitialisee: lienChange },
   });
 
   return c.json({ ok: true });
