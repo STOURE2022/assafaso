@@ -149,8 +149,8 @@ export function Parametres() {
             <dd className="font-semibold m-0">{donnees.debutSuivi}</dd>
             <dt className="text-[var(--color-text-muted)]">Âge limite formule Famille</dt>
             <dd className="font-semibold m-0">{donnees.ageLimiteFamille} ans</dd>
-            <dt className="text-[var(--color-text-muted)]">Déclarations de paiement — plafond/jour</dt>
-            <dd className="font-semibold m-0">{donnees.plafondDeclarationsParJour}</dd>
+            <dt className="text-[var(--color-text-muted)]">Mois déclarables par un adhérent — max/jour</dt>
+            <dd className="font-semibold m-0">{donnees.plafondDeclarationsParJour} mois/jour</dd>
             <dt className="text-[var(--color-text-muted)]">Déclarations non traitées — alerte après</dt>
             <dd className="font-semibold m-0">{donnees.delaiAlerteDeclarationJours} jour(s)</dd>
           </dl>
@@ -224,7 +224,8 @@ export function Parametres() {
               onChange={(e) => setBrouillon((b) => (b ? { ...b, ageLimiteFamille: Number(e.target.value) } : b))}
             />
             <Input
-              label="Déclarations de paiement — plafond/jour"
+              label="Mois déclarables par un adhérent — max/jour"
+              aide="Garde-fou anti-abus : total de mois de cotisation qu'un même compte peut déclarer payés en une journée, toutes déclarations cumulées."
               type="number"
               min={1}
               value={brouillon?.plafondDeclarationsParJour ?? 1}
