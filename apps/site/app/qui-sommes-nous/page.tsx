@@ -63,7 +63,7 @@ export default async function QuiSommesNous() {
 
             <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
               {PILIERS.map((p) => (
-                <div key={p.titre} className="relative h-56 rounded-2xl overflow-hidden shadow-card border border-brand-cream">
+                <div key={p.titre} className="relative aspect-[16/9] rounded-2xl overflow-hidden shadow-card border border-brand-cream">
                   <img src={p.photo} alt="" className="absolute inset-0 w-full h-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-b from-brand-ink/35 via-transparent to-brand-ink/50" />
 
