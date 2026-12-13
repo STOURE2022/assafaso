@@ -35,6 +35,14 @@ function euros(centimes: number): string {
   return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 
+function centimesVersEntreeEuros(centimes: number): string {
+  return (centimes / 100).toString();
+}
+
+function entreeEurosVersCentimes(valeur: string): number {
+  return Math.round(Number(valeur) * 100);
+}
+
 export function Parametres() {
   const [donnees, setDonnees] = useState<ParametresAssociation | null>(null);
   const [brouillon, setBrouillon] = useState<ParametresAssociation | null>(null);
@@ -123,47 +131,176 @@ export function Parametres() {
 
       <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
         <h2 className="text-base font-extrabold m-0">Tarifs et frais</h2>
-        <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
-          <dt className="text-[var(--color-text-muted)]">Tarif mensuel Famille</dt>
-          <dd className="font-semibold m-0">{euros(donnees.tarifFamille)}</dd>
-          <dt className="text-[var(--color-text-muted)]">Tarif mensuel Individuel</dt>
-          <dd className="font-semibold m-0">{euros(donnees.tarifIndividuel)}</dd>
-          <dt className="text-[var(--color-text-muted)]">Frais d'adhésion standard</dt>
-          <dd className="font-semibold m-0">{euros(donnees.fraisAdhesionStandard)}</dd>
-          <dt className="text-[var(--color-text-muted)]">Droits d'entrée senior (personne seule)</dt>
-          <dd className="font-semibold m-0">
-            {euros(donnees.fraisAdhesionSenior)} — {donnees.ageSeniorMin} à {donnees.ageSeniorMax} ans inclus
-          </dd>
-          <dt className="text-[var(--color-text-muted)]">Jour limite de paiement</dt>
-          <dd className="font-semibold m-0">Le {donnees.jourLimite} du mois</dd>
-          <dt className="text-[var(--color-text-muted)]">Début du suivi</dt>
-          <dd className="font-semibold m-0">{donnees.debutSuivi}</dd>
-          <dt className="text-[var(--color-text-muted)]">Âge limite formule Famille</dt>
-          <dd className="font-semibold m-0">{donnees.ageLimiteFamille} ans</dd>
-          <dt className="text-[var(--color-text-muted)]">Déclarations de paiement — plafond/jour</dt>
-          <dd className="font-semibold m-0">{donnees.plafondDeclarationsParJour}</dd>
-          <dt className="text-[var(--color-text-muted)]">Déclarations non traitées — alerte après</dt>
-          <dd className="font-semibold m-0">{donnees.delaiAlerteDeclarationJours} jour(s)</dd>
-        </dl>
+        {!edition ? (
+          <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">Tarif mensuel Famille</dt>
+            <dd className="font-semibold m-0">{euros(donnees.tarifFamille)}</dd>
+            <dt className="text-[var(--color-text-muted)]">Tarif mensuel Individuel</dt>
+            <dd className="font-semibold m-0">{euros(donnees.tarifIndividuel)}</dd>
+            <dt className="text-[var(--color-text-muted)]">Frais d'adhésion standard</dt>
+            <dd className="font-semibold m-0">{euros(donnees.fraisAdhesionStandard)}</dd>
+            <dt className="text-[var(--color-text-muted)]">Droits d'entrée senior (personne seule)</dt>
+            <dd className="font-semibold m-0">
+              {euros(donnees.fraisAdhesionSenior)} — {donnees.ageSeniorMin} à {donnees.ageSeniorMax} ans inclus
+            </dd>
+            <dt className="text-[var(--color-text-muted)]">Jour limite de paiement</dt>
+            <dd className="font-semibold m-0">Le {donnees.jourLimite} du mois</dd>
+            <dt className="text-[var(--color-text-muted)]">Début du suivi</dt>
+            <dd className="font-semibold m-0">{donnees.debutSuivi}</dd>
+            <dt className="text-[var(--color-text-muted)]">Âge limite formule Famille</dt>
+            <dd className="font-semibold m-0">{donnees.ageLimiteFamille} ans</dd>
+            <dt className="text-[var(--color-text-muted)]">Déclarations de paiement — plafond/jour</dt>
+            <dd className="font-semibold m-0">{donnees.plafondDeclarationsParJour}</dd>
+            <dt className="text-[var(--color-text-muted)]">Déclarations non traitées — alerte après</dt>
+            <dd className="font-semibold m-0">{donnees.delaiAlerteDeclarationJours} jour(s)</dd>
+          </dl>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+            <Input
+              label="Tarif mensuel Famille (€)"
+              type="number"
+              step="0.01"
+              min={0}
+              value={centimesVersEntreeEuros(brouillon?.tarifFamille ?? 0)}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, tarifFamille: entreeEurosVersCentimes(e.target.value) } : b))}
+            />
+            <Input
+              label="Tarif mensuel Individuel (€)"
+              type="number"
+              step="0.01"
+              min={0}
+              value={centimesVersEntreeEuros(brouillon?.tarifIndividuel ?? 0)}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, tarifIndividuel: entreeEurosVersCentimes(e.target.value) } : b))}
+            />
+            <Input
+              label="Frais d'adhésion standard (€)"
+              type="number"
+              step="0.01"
+              min={0}
+              value={centimesVersEntreeEuros(brouillon?.fraisAdhesionStandard ?? 0)}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, fraisAdhesionStandard: entreeEurosVersCentimes(e.target.value) } : b))}
+            />
+            <Input
+              label="Droits d'entrée senior (€)"
+              type="number"
+              step="0.01"
+              min={0}
+              value={centimesVersEntreeEuros(brouillon?.fraisAdhesionSenior ?? 0)}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, fraisAdhesionSenior: entreeEurosVersCentimes(e.target.value) } : b))}
+            />
+            <Input
+              label="Âge senior — minimum (ans)"
+              type="number"
+              min={0}
+              value={brouillon?.ageSeniorMin ?? 0}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, ageSeniorMin: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Âge senior — maximum (ans)"
+              type="number"
+              min={0}
+              value={brouillon?.ageSeniorMax ?? 0}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, ageSeniorMax: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Jour limite de paiement"
+              type="number"
+              min={1}
+              max={31}
+              value={brouillon?.jourLimite ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, jourLimite: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Début du suivi"
+              type="date"
+              value={brouillon?.debutSuivi ?? ""}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, debutSuivi: e.target.value } : b))}
+            />
+            <Input
+              label="Âge limite formule Famille (ans)"
+              type="number"
+              min={0}
+              value={brouillon?.ageLimiteFamille ?? 0}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, ageLimiteFamille: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Déclarations de paiement — plafond/jour"
+              type="number"
+              min={1}
+              value={brouillon?.plafondDeclarationsParJour ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, plafondDeclarationsParJour: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Déclarations non traitées — alerte après (jours)"
+              type="number"
+              min={1}
+              value={brouillon?.delaiAlerteDeclarationJours ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, delaiAlerteDeclarationJours: Number(e.target.value) } : b))}
+            />
+          </div>
+        )}
       </section>
 
       <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
         <h2 className="text-base font-extrabold m-0">Relances</h2>
-        <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
-          <dt className="text-[var(--color-text-muted)]">Délai minimum entre deux relances</dt>
-          <dd className="font-semibold m-0">{donnees.delaiMinRelanceJours} jours</dd>
-          <dt className="text-[var(--color-text-muted)]">Niveau 1</dt>
-          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau1} mois de retard</dd>
-          <dt className="text-[var(--color-text-muted)]">Niveau 2</dt>
-          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau2} mois</dd>
-          <dt className="text-[var(--color-text-muted)]">Niveau 3</dt>
-          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau3} mois</dd>
-          <dt className="text-[var(--color-text-muted)]">Niveau 4</dt>
-          <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau4} mois</dd>
-        </dl>
+        {!edition ? (
+          <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">Délai minimum entre deux relances</dt>
+            <dd className="font-semibold m-0">{donnees.delaiMinRelanceJours} jours</dd>
+            <dt className="text-[var(--color-text-muted)]">Niveau 1</dt>
+            <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau1} mois de retard</dd>
+            <dt className="text-[var(--color-text-muted)]">Niveau 2</dt>
+            <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau2} mois</dd>
+            <dt className="text-[var(--color-text-muted)]">Niveau 3</dt>
+            <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau3} mois</dd>
+            <dt className="text-[var(--color-text-muted)]">Niveau 4</dt>
+            <dd className="font-semibold m-0">à partir de {donnees.seuilNiveau4} mois</dd>
+          </dl>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+            <Input
+              label="Délai minimum entre deux relances (jours)"
+              type="number"
+              min={1}
+              value={brouillon?.delaiMinRelanceJours ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, delaiMinRelanceJours: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Niveau 1 (mois de retard)"
+              type="number"
+              min={1}
+              value={brouillon?.seuilNiveau1 ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, seuilNiveau1: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Niveau 2 (mois de retard)"
+              type="number"
+              min={1}
+              value={brouillon?.seuilNiveau2 ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, seuilNiveau2: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Niveau 3 (mois de retard)"
+              type="number"
+              min={1}
+              value={brouillon?.seuilNiveau3 ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, seuilNiveau3: Number(e.target.value) } : b))}
+            />
+            <Input
+              label="Niveau 4 (mois de retard)"
+              type="number"
+              min={1}
+              value={brouillon?.seuilNiveau4 ?? 1}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, seuilNiveau4: Number(e.target.value) } : b))}
+            />
+          </div>
+        )}
         <div>
           <div className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">Modèle — niveau 1</div>
           <div className="bg-[var(--color-surface-2)] rounded-lg px-3.5 py-3 text-[13px] font-mono">{donnees.modeleRelanceNiveau1}</div>
+          <Link to="/modeles-relance" className="text-xs font-bold no-underline text-[var(--color-primary)] mt-2 inline-block">
+            Gérer les modèles de message et l'envoi automatique →
+          </Link>
         </div>
       </section>
 
