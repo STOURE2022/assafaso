@@ -100,6 +100,16 @@ export function Chatbot() {
     };
   }, []);
 
+  // Empêche la page de défiler derrière la fenêtre pendant qu'elle est ouverte.
+  useEffect(() => {
+    if (!ouvert) return;
+    const overflowPrecedent = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflowPrecedent;
+    };
+  }, [ouvert]);
+
   /** Pioche de nouveaux sujets jamais vus depuis le dernier cycle — les propositions tournent au lieu de rester figées. */
   function prochainesSuggestions(idQuiVientDetrePose?: string): EntreeFaq[] {
     if (idQuiVientDetrePose) idsDejaProposes.current.add(idQuiVientDetrePose);
@@ -235,7 +245,7 @@ export function Chatbot() {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-3 bg-[#E7E0CC]">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-3.5 py-4 space-y-3 bg-[#E7E0CC]">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.auteur === "visiteur" ? "justify-end" : "justify-start"}`}>
                 <p
