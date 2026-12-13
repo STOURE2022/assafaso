@@ -4,6 +4,7 @@ import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { Chatbot } from "../components/Chatbot";
 import { SeulementAccueil } from "../components/SeulementAccueil";
+import { obtenirLogo } from "../services/api";
 import "./globals.css";
 
 const fraunces = Fraunces({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-fraunces" });
@@ -19,11 +20,13 @@ export const metadata: Metadata = {
     "Association de Solidarité Familiale Soutra (A.SO.FA.SO.), association à caractère social et à but non lucratif. Solidarité, accompagnement, accès à l'eau potable et aux denrées alimentaires.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const logoCheminR2 = await obtenirLogo().catch(() => null);
+
   return (
     <html lang="fr" className={`scroll-smooth ${fraunces.variable} ${jakarta.variable} ${inter.variable}`}>
       <body className="bg-white text-brand-text font-sans antialiased selection:bg-brand-deep selection:text-white overflow-x-hidden flex flex-col min-h-screen">
-        <Header />
+        <Header logoCheminR2={logoCheminR2} />
         <main className="flex-1">{children}</main>
         <SeulementAccueil>
           <Footer />

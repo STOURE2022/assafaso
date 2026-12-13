@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HeartHandshake, Menu, UserRound, X } from "lucide-react";
-import { obtenirLogo, urlMedia } from "../services/api";
+import { urlMedia } from "../services/api";
 
 const URL_ADMIN = process.env.NEXT_PUBLIC_ADMIN_URL ?? "http://localhost:5173";
 
@@ -35,17 +35,10 @@ function Logo({ logoCheminR2 }: { logoCheminR2: string | null }) {
   );
 }
 
-export function Header() {
+export function Header({ logoCheminR2 }: { logoCheminR2: string | null }) {
   const pathname = usePathname();
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [replie, setReplie] = useState(false);
-  const [logoCheminR2, setLogoCheminR2] = useState<string | null>(null);
-
-  useEffect(() => {
-    obtenirLogo()
-      .then(setLogoCheminR2)
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     function onScroll() {
