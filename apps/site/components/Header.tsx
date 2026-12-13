@@ -120,46 +120,66 @@ export function Header() {
         </div>
       </header>
 
-      {menuOuvert && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Navigation mobile">
-          <div className="fixed inset-0 bg-brand-ink/45 backdrop-blur-xs" onClick={() => setMenuOuvert(false)} />
-          <div className="fixed inset-y-0 right-0 w-full max-w-sm bg-white shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
-            <div>
-              <div className="flex items-center justify-between pb-5 border-b border-brand-beige">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-brand-gold" />
-                  <span className="font-heading font-bold text-lg text-brand-deep">ASOFASO</span>
-                </div>
-                <button type="button" onClick={() => setMenuOuvert(false)} className="p-2 rounded-xl text-brand-text hover:bg-brand-beige" aria-label="Fermer">
-                  <X className="w-5 h-5" />
-                </button>
+      <div
+        className={`fixed inset-0 z-[60] transition-opacity duration-300 ${menuOuvert ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation mobile"
+        aria-hidden={!menuOuvert}
+      >
+        <div className="absolute inset-0 bg-brand-ink/50 backdrop-blur-sm" onClick={() => setMenuOuvert(false)} />
+        <div
+          className={`absolute inset-y-0 right-0 w-full max-w-sm bg-white shadow-2xl rounded-l-3xl p-6 flex flex-col justify-between overflow-y-auto transition-transform duration-300 ease-out ${
+            menuOuvert ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
+          <div>
+            <div className="flex items-center justify-between pb-5 border-b border-brand-beige">
+              <div className="flex items-center gap-2.5">
+                <Logo logoCheminR2={logoCheminR2} />
+                <span className="font-heading font-bold text-lg text-brand-deep">ASOFASO</span>
               </div>
-              <nav className="mt-6 flex flex-col gap-1.5 text-base font-medium">
-                {LIENS.map((lien) => (
+              <button type="button" onClick={() => setMenuOuvert(false)} className="p-2 rounded-full text-brand-text hover:bg-brand-beige transition" aria-label="Fermer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <nav className="mt-6 flex flex-col gap-1.5 text-base font-medium">
+              {LIENS.map((lien) => {
+                const actif = pathname === lien.href;
+                return (
                   <Link
                     key={lien.href}
                     href={lien.href}
                     onClick={() => setMenuOuvert(false)}
-                    className={`px-4 py-3 rounded-xl no-underline transition ${
-                      pathname === lien.href ? "bg-brand-beige text-brand-deep font-semibold" : "text-brand-text hover:bg-brand-beige"
+                    className={`px-4 py-3 rounded-xl no-underline transition-colors flex items-center justify-between ${
+                      actif ? "bg-brand-beige text-brand-deep font-semibold border-l-4 border-brand-gold pl-3.5" : "text-brand-text hover:bg-brand-beige"
                     }`}
                   >
                     {lien.libelle}
                   </Link>
-                ))}
-              </nav>
-            </div>
-            <div className="pt-6 border-t border-brand-beige flex flex-col gap-3">
-              <Link href="/adhesion" onClick={() => setMenuOuvert(false)} className="w-full py-3.5 rounded-xl border border-brand-deep/30 text-brand-deep font-heading font-semibold text-sm text-center no-underline">
-                Adhérer à ASOFASO
-              </Link>
-              <Link href="/soutenir" onClick={() => setMenuOuvert(false)} className="w-full py-3.5 rounded-xl bg-brand-deep text-white font-heading font-semibold text-sm shadow-subtle text-center no-underline">
-                Nous soutenir
-              </Link>
-            </div>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="pt-6 border-t border-brand-beige flex flex-col gap-3">
+            <Link
+              href="/adhesion"
+              onClick={() => setMenuOuvert(false)}
+              className="w-full py-3.5 rounded-xl border border-brand-deep/30 text-brand-deep font-heading font-semibold text-sm text-center no-underline hover:bg-brand-beige transition-colors"
+            >
+              Adhérer à ASOFASO
+            </Link>
+            <Link
+              href="/soutenir"
+              onClick={() => setMenuOuvert(false)}
+              className="btn-sheen w-full py-3.5 rounded-xl bg-brand-deep text-white font-heading font-semibold text-sm shadow-subtle text-center no-underline inline-flex items-center justify-center gap-2 hover:bg-brand-secondary transition-colors"
+            >
+              <span>Nous soutenir</span>
+              <HeartHandshake className="w-4 h-4 text-brand-gold" />
+            </Link>
           </div>
         </div>
-      )}
+      </div>
     </>
   );
 }
