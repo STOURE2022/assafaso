@@ -11,7 +11,7 @@ import {
 import { desc, eq } from "drizzle-orm";
 import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
-import { calculerSuggestion, masquerIban, rapprocherLigne, type CandidatCompte } from "../lib/releveRapprochement";
+import { calculerSuggestionAvecIA, masquerIban, rapprocherLigne, type CandidatCompte } from "../lib/releveRapprochement";
 import { consignerAudit } from "../lib/audit";
 import type { Env, Variables } from "../types";
 
@@ -74,7 +74,9 @@ relevesRouter.post("/import", exigerEcriture, async (c) => {
   let nbRapprocheesAuto = 0;
   for (const ligne of nouvelles) {
     const horsPerimetre = ligne.montant <= 0;
-    const suggestion = horsPerimetre ? null : calculerSuggestion(ligne, candidats, params, comptesAvecHistorique);
+    const suggestion = horsPerimetre
+      ? null
+      : await calculerSuggestionAvecIA(c.env, ligne, candidats, params, comptesAvecHistorique);
 
     const insertionLigne = await db
       .insert(relevesLignes)
@@ -87,6 +89,7 @@ relevesRouter.post("/import", exigerEcriture, async (c) => {
         statut: horsPerimetre ? "HorsPerimetre" : "NonRapprochee",
         compteSuggereNumero: suggestion?.numero ?? null,
         scoreSuggestion: suggestion?.score ?? 0,
+        suggestionIa: suggestion?.viaIA ?? false,
         creeLe: maintenant,
       })
       .returning({ id: relevesLignes.id });
@@ -160,6 +163,7 @@ relevesRouter.get("/lignes/a-traiter", async (c) => {
       libelle: relevesLignes.libelle,
       montant: relevesLignes.montant,
       scoreSuggestion: relevesLignes.scoreSuggestion,
+      suggestionIa: relevesLignes.suggestionIa,
       compteSuggereNumero: relevesLignes.compteSuggereNumero,
       compteSuggereNom: comptesTable.nomPayeur,
       compteSuggerePrenoms: comptesTable.prenomsPayeur,
@@ -203,6 +207,7 @@ relevesRouter.get("/:id", async (c) => {
       montant: relevesLignes.montant,
       statut: relevesLignes.statut,
       scoreSuggestion: relevesLignes.scoreSuggestion,
+      suggestionIa: relevesLignes.suggestionIa,
       compteSuggereNumero: relevesLignes.compteSuggereNumero,
       compteSuggereNom: comptesTable.nomPayeur,
       compteSuggerePrenoms: comptesTable.prenomsPayeur,

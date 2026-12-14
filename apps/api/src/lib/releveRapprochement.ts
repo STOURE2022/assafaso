@@ -67,6 +67,82 @@ export function calculerSuggestion(
   return meilleur;
 }
 
+const SEUIL_SCORE_FAIBLE = 60;
+
+/**
+ * Renfort IA (Cloudflare Workers AI, modèle bge-m3 en mode "query vs
+ * contexts") : compare le libellé de la ligne à "Nom Prénoms" de chaque
+ * compte actif et renvoie un score de pertinence par candidat, trié du
+ * meilleur au moins bon. Jamais appelé seul — seulement en renfort d'un
+ * score déterministe faible (voir calculerSuggestionAvecIA ci-dessous).
+ */
+async function classerCandidatsParIA(
+  ai: Pick<Env, "AI">["AI"],
+  libelle: string,
+  candidats: CandidatCompte[]
+): Promise<Array<{ numero: number; score: number }>> {
+  if (candidats.length === 0) return [];
+
+  // Le type exact de retour dépend du mode d'appel (requête/contextes vs
+  // simple embedding) et l'union générée par @cloudflare/workers-types ne se
+  // laisse pas réduire proprement ici — on fige la forme documentée pour ce
+  // mode précis (voir Ai_Cf_Baai_Bge_M3_Output_Query) plutôt que de se battre
+  // avec l'union.
+  const resultat = (await ai.run("@cf/baai/bge-m3", {
+    query: libelle,
+    contexts: candidats.map((cand) => ({ text: `${cand.nomPayeur} ${cand.prenomsPayeur}` })),
+  })) as { response?: Array<{ id?: number; score?: number }> };
+
+  const reponses = resultat.response ?? [];
+  return reponses
+    .filter((r): r is { id: number; score: number } => typeof r.id === "number" && typeof r.score === "number" && !!candidats[r.id])
+    .map((r) => ({ numero: candidats[r.id]!.numero, score: r.score }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Combine le score déterministe (toujours calculé, explicable, gratuit) et,
+ * seulement s'il est faible ou absent, un renfort IA :
+ * - l'IA confirme le candidat déterministe faible → score renforcé ;
+ * - aucun candidat déterministe → le choix de l'IA est proposé, avec un
+ *   score modéré (confiance plus faible qu'un signal déterministe) ;
+ * - l'IA propose un candidat différent d'un candidat déterministe existant →
+ *   on ignore l'IA et on garde le déterministe tel quel (ne jamais dégrader
+ *   une suggestion déjà posée par le moteur par points).
+ * Toute erreur ou indisponibilité de l'IA retombe silencieusement sur le
+ * score déterministe seul — n'a jamais bloqué, et ne doit jamais bloquer,
+ * l'import d'un relevé.
+ */
+export async function calculerSuggestionAvecIA(
+  env: Pick<Env, "AI">,
+  ligne: { libelle: string; montant: number },
+  candidats: CandidatCompte[],
+  params: ParametresTarifs,
+  comptesAvecHistoriqueVirement: Set<number>
+): Promise<{ numero: number; score: number; viaIA: boolean } | null> {
+  const suggestionDeterministe = calculerSuggestion(ligne, candidats, params, comptesAvecHistoriqueVirement);
+  if (suggestionDeterministe && suggestionDeterministe.score >= SEUIL_SCORE_FAIBLE) {
+    return { ...suggestionDeterministe, viaIA: false };
+  }
+
+  try {
+    const classement = await classerCandidatsParIA(env.AI, ligne.libelle, candidats);
+    const meilleurIA = classement[0];
+    if (!meilleurIA) return suggestionDeterministe ? { ...suggestionDeterministe, viaIA: false } : null;
+
+    if (suggestionDeterministe) {
+      if (suggestionDeterministe.numero === meilleurIA.numero) {
+        return { numero: suggestionDeterministe.numero, score: Math.min(100, suggestionDeterministe.score + 20), viaIA: true };
+      }
+      return { ...suggestionDeterministe, viaIA: false };
+    }
+
+    return { numero: meilleurIA.numero, score: 45, viaIA: true };
+  } catch {
+    return suggestionDeterministe ? { ...suggestionDeterministe, viaIA: false } : null;
+  }
+}
+
 /**
  * Rapproche une ligne de relevé : crée le ou les paiements (un par mois si le
  * montant est un multiple exact du tarif, sinon un paiement unique), génère

@@ -1,4 +1,4 @@
-import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
+import type { Ai, D1Database, R2Bucket } from "@cloudflare/workers-types";
 import type { Role } from "@asofaso/shared";
 
 export interface Env {
@@ -7,6 +7,7 @@ export interface Env {
   DOCUMENTS: R2Bucket;
   MEDIAS_SITE: R2Bucket;
   ASSETS: Fetcher;
+  AI: Ai;
   AUTH_CODE_DESACTIVE?: string;
 }
 

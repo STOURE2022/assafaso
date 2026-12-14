@@ -793,6 +793,12 @@ export const relevesLignes = sqliteTable(
       .default("NonRapprochee"),
     compteSuggereNumero: integer("compte_suggere_numero").references(() => comptes.numero, { onUpdate: "cascade" }),
     scoreSuggestion: integer("score_suggestion").notNull().default(0),
+    // true si l'IA (Cloudflare Workers AI, voir lib/releveRapprochement.ts) a
+    // contribué à cette suggestion — jamais seule : uniquement en renfort d'un
+    // score déterministe faible, ou pour proposer un candidat quand le moteur
+    // par points n'en avait trouvé aucun. Permet d'afficher un badge distinct
+    // au personnel, qui doit rester libre de valider ou corriger.
+    suggestionIa: integer("suggestion_ia", { mode: "boolean" }).notNull().default(false),
     creeLe: text("cree_le").notNull(),
   },
   (t) => [

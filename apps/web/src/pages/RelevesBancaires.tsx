@@ -18,6 +18,7 @@ interface LigneATraiter {
   libelle: string;
   montant: number;
   scoreSuggestion: number;
+  suggestionIa: boolean;
   compteSuggereNumero: number | null;
   compteSuggereNom: string | null;
   compteSuggerePrenoms: string | null;
@@ -298,6 +299,11 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
                     N° {l.compteSuggereNumero} — {l.compteSuggereNom} {l.compteSuggerePrenoms}
                   </span>
                   <Badge statut={badgeScore(l.scoreSuggestion)}>{l.scoreSuggestion}/100</Badge>
+                  {l.suggestionIa && (
+                    <span title="Renforcée par l'IA (Cloudflare Workers AI) : le score déterministe seul était faible.">
+                      <Badge statut="neutre">🤖 IA</Badge>
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div className="text-sm text-[var(--color-text-muted)]">Aucune suggestion — recherchez un compte manuellement.</div>

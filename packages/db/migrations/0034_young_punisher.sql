@@ -1,0 +1,1 @@
+ALTER TABLE `releves_lignes` ADD `suggestion_ia` integer DEFAULT false NOT NULL;
