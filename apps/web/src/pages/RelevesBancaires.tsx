@@ -19,6 +19,7 @@ interface LigneATraiter {
   montant: number;
   scoreSuggestion: number;
   suggestionIa: boolean;
+  modeSuggere: string | null;
   compteSuggereNumero: number | null;
   compteSuggereNom: string | null;
   compteSuggerePrenoms: string | null;
@@ -141,7 +142,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
       ligne.compteSuggereNumero ? { numero: ligne.compteSuggereNumero, nomPayeur: ligne.compteSuggereNom ?? "", prenomsPayeur: ligne.compteSuggerePrenoms ?? "" } : null
     );
     setRechercheCompte("");
-    setMode("Virement");
+    setMode((ligne.modeSuggere as (typeof MODES)[number] | null) ?? "Virement");
   }
 
   async function confirmerRapprochement(ligneId: number) {
@@ -240,28 +241,42 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
               {apercu.lignes.length > 0 && (
                 <>
                   <div className="text-sm font-semibold">{apercu.lignes.length} ligne(s) détectée(s) dans « {apercu.nomFichier} »</div>
-                  <div className="overflow-x-auto max-h-64 border border-[var(--color-border)] rounded-lg">
-                    <table className="w-full border-collapse text-sm">
-                      <thead>
-                        <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide bg-[var(--color-surface-2)]">
-                          <th className="py-1.5 px-3">Date</th>
-                          <th className="py-1.5 px-3">Libellé</th>
-                          <th className="py-1.5 px-3">Montant</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {apercu.lignes.slice(0, 50).map((l, i) => (
-                          <tr key={i}>
-                            <td className="py-1 px-3 border-t border-[var(--color-border)]">{l.date}</td>
-                            <td className="py-1 px-3 border-t border-[var(--color-border)] truncate max-w-[260px]">{l.libelle}</td>
-                            <td className={`py-1 px-3 border-t border-[var(--color-border)] font-bold ${l.montant < 0 ? "text-[var(--color-text-muted)]" : ""}`}>
-                              {euros(l.montant)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  {(() => {
+                    const colModePresente = apercu.lignes.some((l) => l.modePaiement);
+                    const colAdherentPresente = apercu.lignes.some((l) => l.numeroAdherent);
+                    return (
+                      <div className="overflow-x-auto max-h-64 border border-[var(--color-border)] rounded-lg">
+                        <table className="w-full border-collapse text-sm">
+                          <thead>
+                            <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide bg-[var(--color-surface-2)]">
+                              <th className="py-1.5 px-3">Date</th>
+                              <th className="py-1.5 px-3">Libellé</th>
+                              <th className="py-1.5 px-3">Montant</th>
+                              {colModePresente && <th className="py-1.5 px-3">Mode</th>}
+                              {colAdherentPresente && <th className="py-1.5 px-3">N° adhérent</th>}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {apercu.lignes.slice(0, 50).map((l, i) => (
+                              <tr key={i}>
+                                <td className="py-1 px-3 border-t border-[var(--color-border)]">{l.date}</td>
+                                <td className="py-1 px-3 border-t border-[var(--color-border)] truncate max-w-[260px]">{l.libelle}</td>
+                                <td className={`py-1 px-3 border-t border-[var(--color-border)] font-bold ${l.montant < 0 ? "text-[var(--color-text-muted)]" : ""}`}>
+                                  {euros(l.montant)}
+                                </td>
+                                {colModePresente && (
+                                  <td className="py-1 px-3 border-t border-[var(--color-border)]">{l.modePaiement ? LIBELLES_MODE[l.modePaiement] : "—"}</td>
+                                )}
+                                {colAdherentPresente && (
+                                  <td className="py-1 px-3 border-t border-[var(--color-border)]">{l.numeroAdherent ?? "—"}</td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })()}
                   <div className="flex justify-end">
                     <Button onClick={importer} disabled={importEnCours}>
                       {importEnCours ? "Import…" : `Importer ces ${apercu.lignes.length} ligne(s)`}
@@ -304,6 +319,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
                       <Badge statut="neutre">🤖 IA</Badge>
                     </span>
                   )}
+                  {l.modeSuggere && <Badge statut="neutre">{LIBELLES_MODE[l.modeSuggere] ?? l.modeSuggere}</Badge>}
                 </div>
               ) : (
                 <div className="text-sm text-[var(--color-text-muted)]">Aucune suggestion — recherchez un compte manuellement.</div>

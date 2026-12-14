@@ -27,12 +27,17 @@ const MODES = ["Virement", "Wero", "Cheque", "Carte", "Autre"] as const;
 relevesRouter.post("/import", exigerEcriture, async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const body = await c.req
-    .json<{ nomFichier?: string; lignes?: Array<{ date?: string; libelle?: string; montant?: number; empreinte?: string }> }>()
+    .json<{
+      nomFichier?: string;
+      lignes?: Array<{ date?: string; libelle?: string; montant?: number; empreinte?: string; numeroAdherent?: number; modePaiement?: string }>;
+    }>()
     .catch(() => ({}) as Record<string, never>);
 
   const nomFichier = (body.nomFichier ?? "").trim() || "relevé.csv";
   const lignesEntrantes = (body.lignes ?? []).filter(
-    (l): l is { date: string; libelle: string; montant: number; empreinte: string } =>
+    (
+      l
+    ): l is { date: string; libelle: string; montant: number; empreinte: string; numeroAdherent?: number; modePaiement?: string } =>
       !!l.date && !!l.libelle && typeof l.montant === "number" && !!l.empreinte
   );
   if (lignesEntrantes.length === 0) return c.json({ erreur: "Aucune ligne exploitable dans ce fichier." }, 400);
@@ -54,6 +59,7 @@ relevesRouter.post("/import", exigerEcriture, async (c) => {
     prenomsPayeur: cc.prenomsPayeur,
     formule: cc.formule,
   }));
+  const numerosActifs = new Set(comptesActifs.map((cc) => cc.numero));
   const comptesAvecHistorique = new Set(
     (await db.select({ compteNumero: paiementsTable.compteNumero }).from(paiementsTable).where(eq(paiementsTable.origine, "releve_bancaire"))).map(
       (p) => p.compteNumero
@@ -71,12 +77,25 @@ relevesRouter.post("/import", exigerEcriture, async (c) => {
     .returning({ id: relevesBancaires.id });
   const releveId = insertionReleve[0]!.id;
 
+  const MODES_VALIDES = ["Virement", "Wero", "Cheque", "Carte", "Autre"] as const;
+
   let nbRapprocheesAuto = 0;
   for (const ligne of nouvelles) {
     const horsPerimetre = ligne.montant <= 0;
+    // Jamais présent dans un export bancaire brut — seulement si l'association
+    // a ajouté elle-même cette colonne avant import. Dans ce cas, on fait
+    // confiance à cette correspondance exacte plutôt que de deviner (score
+    // maximal, pas d'appel IA/heuristique nécessaire pour cette ligne).
+    const correspondanceExacte = ligne.numeroAdherent && numerosActifs.has(ligne.numeroAdherent) ? ligne.numeroAdherent : null;
     const suggestion = horsPerimetre
       ? null
-      : await calculerSuggestionAvecIA(c.env, ligne, candidats, params, comptesAvecHistorique);
+      : correspondanceExacte
+        ? { numero: correspondanceExacte, score: 100, viaIA: false }
+        : await calculerSuggestionAvecIA(c.env, ligne, candidats, params, comptesAvecHistorique);
+    const modeSuggere =
+      ligne.modePaiement && (MODES_VALIDES as readonly string[]).includes(ligne.modePaiement)
+        ? (ligne.modePaiement as (typeof MODES_VALIDES)[number])
+        : null;
 
     const insertionLigne = await db
       .insert(relevesLignes)
@@ -90,6 +109,7 @@ relevesRouter.post("/import", exigerEcriture, async (c) => {
         compteSuggereNumero: suggestion?.numero ?? null,
         scoreSuggestion: suggestion?.score ?? 0,
         suggestionIa: suggestion?.viaIA ?? false,
+        modeSuggere,
         creeLe: maintenant,
       })
       .returning({ id: relevesLignes.id });
@@ -99,7 +119,7 @@ relevesRouter.post("/import", exigerEcriture, async (c) => {
         await rapprocherLigne(c.env, db, {
           ligneId: insertionLigne[0]!.id,
           compteNumero: suggestion.numero,
-          mode: "Virement",
+          mode: modeSuggere ?? "Virement",
           utilisateurId: utilisateur.id,
           params,
         });
@@ -164,6 +184,7 @@ relevesRouter.get("/lignes/a-traiter", async (c) => {
       montant: relevesLignes.montant,
       scoreSuggestion: relevesLignes.scoreSuggestion,
       suggestionIa: relevesLignes.suggestionIa,
+      modeSuggere: relevesLignes.modeSuggere,
       compteSuggereNumero: relevesLignes.compteSuggereNumero,
       compteSuggereNom: comptesTable.nomPayeur,
       compteSuggerePrenoms: comptesTable.prenomsPayeur,
@@ -208,6 +229,7 @@ relevesRouter.get("/:id", async (c) => {
       statut: relevesLignes.statut,
       scoreSuggestion: relevesLignes.scoreSuggestion,
       suggestionIa: relevesLignes.suggestionIa,
+      modeSuggere: relevesLignes.modeSuggere,
       compteSuggereNumero: relevesLignes.compteSuggereNumero,
       compteSuggereNom: comptesTable.nomPayeur,
       compteSuggerePrenoms: comptesTable.prenomsPayeur,

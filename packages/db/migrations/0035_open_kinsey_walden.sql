@@ -1,0 +1,1 @@
+ALTER TABLE `releves_lignes` ADD `mode_suggere` text;

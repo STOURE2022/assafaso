@@ -10,6 +10,12 @@ export interface LigneReleveParsee {
   libelle: string;
   montant: number; // centimes, signé (positif = crédit)
   empreinte: string;
+  // Colonnes optionnelles, absentes d'un relevé bancaire brut mais parfois
+  // ajoutées par l'association elle-même dans un fichier préparé à la main
+  // (ex. un membre communique son numéro à son paiement) : exploitées quand
+  // présentes pour un rapprochement exact, jamais requises.
+  numeroAdherent?: number;
+  modePaiement?: string;
 }
 
 export interface ResultatParsing {
@@ -83,6 +89,20 @@ function parserMontant(texte: string): number | null {
   return Math.round(valeur * 100);
 }
 
+const MODES_CONNUS = ["Virement", "Wero", "Cheque", "Carte", "Autre"] as const;
+
+/** Reconnaît les intitulés usuels (accents/casse variables) vers l'un des modes gérés par l'application. */
+function normaliserModePaiement(texte: string): string | undefined {
+  const t = normaliserEntete(texte);
+  if (!t) return undefined;
+  if (t.includes("virement")) return "Virement";
+  if (t.includes("wero")) return "Wero";
+  if (t.includes("cheque")) return "Cheque";
+  if (t.includes("carte")) return "Carte";
+  if (MODES_CONNUS.map((m) => m.toLowerCase()).includes(t)) return MODES_CONNUS.find((m) => m.toLowerCase() === t);
+  return "Autre";
+}
+
 function parserDate(texte: string): string | null {
   const t = texte.trim();
   let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -113,6 +133,10 @@ export async function parserReleveCsv(texteFichier: string): Promise<ResultatPar
   const idxMontant = entetes.findIndex((e) => e === "montant" || e.includes("montant"));
   const idxDebit = entetes.findIndex((e) => e.includes("debit"));
   const idxCredit = entetes.findIndex((e) => e.includes("credit"));
+  // Jamais présentes dans un export bancaire brut — seulement si l'association
+  // a elle-même enrichi son fichier avant import (section 5.5, voir ci-dessus).
+  const idxNumeroAdherent = entetes.findIndex((e) => e.includes("adherent"));
+  const idxModePaiement = entetes.findIndex((e) => e.includes("mode"));
 
   const erreurs: string[] = [];
   if (idxDate === -1) erreurs.push("Colonne « Date » introuvable.");
@@ -137,7 +161,18 @@ export async function parserReleveCsv(texteFichier: string): Promise<ResultatPar
     }
     if (montant === null || montant === 0) continue;
 
-    lignes.push({ date, libelle, montant, empreinte: await empreinteDeLigne(date, montant, libelle) });
+    const numeroAdherentTexte = idxNumeroAdherent !== -1 ? (champs[idxNumeroAdherent] ?? "").replace(/\D/g, "") : "";
+    const numeroAdherent = numeroAdherentTexte ? Number(numeroAdherentTexte) : undefined;
+    const modePaiement = idxModePaiement !== -1 ? normaliserModePaiement(champs[idxModePaiement] ?? "") : undefined;
+
+    lignes.push({
+      date,
+      libelle,
+      montant,
+      empreinte: await empreinteDeLigne(date, montant, libelle),
+      ...(numeroAdherent && { numeroAdherent }),
+      ...(modePaiement && { modePaiement }),
+    });
   }
 
   if (lignes.length === 0) erreurs.push("Aucune ligne exploitable n'a été trouvée dans le fichier.");

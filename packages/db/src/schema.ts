@@ -799,6 +799,11 @@ export const relevesLignes = sqliteTable(
     // par points n'en avait trouvé aucun. Permet d'afficher un badge distinct
     // au personnel, qui doit rester libre de valider ou corriger.
     suggestionIa: integer("suggestion_ia", { mode: "boolean" }).notNull().default(false),
+    // Mode de paiement repris d'une colonne "Mode de paiement" du fichier
+    // importé, quand l'association en a ajouté une elle-même (jamais présente
+    // dans un export bancaire brut) — préremplit le mode au rapprochement
+    // manuel, ou l'utilise tel quel lors d'un rapprochement automatique.
+    modeSuggere: text("mode_suggere", { enum: ["Virement", "Wero", "Cheque", "Carte", "Autre"] }),
     creeLe: text("cree_le").notNull(),
   },
   (t) => [
