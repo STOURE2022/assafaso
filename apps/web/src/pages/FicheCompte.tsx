@@ -26,6 +26,7 @@ interface PaiementLigne {
   id: number;
   type: string;
   moisConcerne: string | null;
+  datePaiement: string | null;
   montant: number;
   mode: string;
   statut: string;
@@ -110,6 +111,7 @@ const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû",
 
 const COLONNES_EXPORT_PAIEMENTS: ColonneExport[] = [
   { cle: "periode", titre: "Mois concerné" },
+  { cle: "dateReelle", titre: "Date réelle" },
   { cle: "type", titre: "Type" },
   { cle: "montant", titre: "Montant", type: "montant" },
   { cle: "statut", titre: "Statut" },
@@ -173,6 +175,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
         colonnes: COLONNES_EXPORT_PAIEMENTS,
         lignes: donnees.paiements.map((p) => ({
           periode: dateMoisConcerne(p.type, p.moisConcerne),
+          dateReelle: dateComplete(p.datePaiement),
           type: p.type,
           montant: p.montant,
           statut: p.statut,
@@ -844,6 +847,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
           <thead>
             <tr className="text-left text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Mois concerné</th>
+              <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Date réelle</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Type</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Montant</th>
               <th className="py-1.5 pr-3 border-b border-[var(--color-border)]">Statut</th>
@@ -854,6 +858,7 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
             {donnees.paiements.slice(0, 24).map((p) => (
               <tr key={p.id}>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-mono">{dateMoisConcerne(p.type, p.moisConcerne)}</td>
+                <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-mono">{dateComplete(p.datePaiement)}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.type}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)] font-semibold">{euros(p.montant)}</td>
                 <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">{p.statut}</td>

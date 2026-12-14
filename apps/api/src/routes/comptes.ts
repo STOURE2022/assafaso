@@ -213,6 +213,7 @@ comptesRouter.get("/:numero", async (c) => {
           id: p.id,
           type: p.type,
           moisConcerne: p.moisConcerne,
+          datePaiement: p.datePaiement,
           montant: p.montant,
           mode: p.mode,
           statut: p.statut,
