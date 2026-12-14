@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
-import { parserReleveCsv, type LigneReleveParsee } from "../lib/releveParser";
+import { lireTexteReleve, parserReleveCsv, type LigneReleveParsee } from "../lib/releveParser";
 import type { Utilisateur } from "../hooks/useSession";
 
 interface Suggestion {
@@ -101,7 +101,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
     setErreur(null);
     setResultatImport(null);
     try {
-      const texte = await fichier.text();
+      const texte = await lireTexteReleve(fichier);
       const resultat = await parserReleveCsv(texte);
       setApercu({ nomFichier: fichier.name, lignes: resultat.lignes, erreurs: resultat.erreurs });
     } catch {

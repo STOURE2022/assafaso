@@ -17,6 +17,23 @@ export interface ResultatParsing {
   erreurs: string[];
 }
 
+/**
+ * `File.text()` décode toujours en UTF-8, mais les exports CSV des banques
+ * françaises sont très souvent en Windows-1252/Latin-1 (jamais en UTF-8) —
+ * d'où des caractères accentués cassés (ex. "Dembélé" → "Demb�l�"). On tente
+ * l'UTF-8 strict d'abord (le format le plus courant hors export bancaire) et
+ * on ne retombe sur Windows-1252 — qui accepte n'importe quel octet, jamais
+ * d'échec — que si le fichier n'est justement pas de l'UTF-8 valide.
+ */
+export async function lireTexteReleve(fichier: File): Promise<string> {
+  const octets = new Uint8Array(await fichier.arrayBuffer());
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(octets);
+  } catch {
+    return new TextDecoder("windows-1252").decode(octets);
+  }
+}
+
 function detecterSeparateur(enteteBrute: string): string {
   const nbPointVirgule = (enteteBrute.match(/;/g) ?? []).length;
   const nbVirgule = (enteteBrute.match(/,/g) ?? []).length;
