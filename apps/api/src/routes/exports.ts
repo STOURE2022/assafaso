@@ -215,6 +215,10 @@ exportsRouter.get("/listing-adherents", async (c) => {
       obsequesRapatriement: p.obsequesRapatriement,
       statut: statutPersonne,
       formuleCompte: compte?.formule ?? null,
+      telephone: compte?.telephone ?? null,
+      telephone2: compte?.telephone2 ?? null,
+      telephone3: compte?.telephone3 ?? null,
+      telephone4: compte?.telephone4 ?? null,
     };
   });
 
