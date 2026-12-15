@@ -3,13 +3,23 @@ import { ArrowRight, HandHeart, HeartHandshake, Phone, Scale, ShieldCheck, Siren
 import { Reveal } from "../components/Reveal";
 import { DirigeantCard } from "../components/DirigeantCard";
 import { ReseauxSociaux } from "../components/ReseauxSociaux";
-import { listerDirigeants, listerMissions, obtenirCelluleDeVeille, obtenirPhotoAccueil, obtenirReseauxSociaux, urlMedia } from "../services/api";
+import { VideoPresentation } from "../components/VideoPresentation";
+import {
+  listerDirigeants,
+  listerMissions,
+  obtenirCelluleDeVeille,
+  obtenirPhotoAccueil,
+  obtenirReseauxSociaux,
+  obtenirVideoAccueil,
+  urlMedia,
+} from "../services/api";
 
 export default async function Accueil() {
-  const [missions, dirigeants, photoAccueil, reseaux, celluleDeVeille] = await Promise.all([
+  const [missions, dirigeants, photoAccueil, videoAccueil, reseaux, celluleDeVeille] = await Promise.all([
     listerMissions(),
     listerDirigeants(),
     obtenirPhotoAccueil(),
+    obtenirVideoAccueil(),
     obtenirReseauxSociaux(),
     obtenirCelluleDeVeille(),
   ]);
@@ -74,38 +84,46 @@ export default async function Accueil() {
                       photoAccueil ? "" : "bg-gradient-to-br from-brand-deep via-brand-deep to-brand-secondary"
                     }`}
                   >
-                    {photoAccueil && (
-                      <>
-                        <img src={urlMedia(photoAccueil)} alt="ASOFASO" className="absolute inset-0 w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-brand-deep/90 via-brand-deep/20 to-brand-deep/70" />
-                      </>
-                    )}
+                    <VideoPresentation
+                      photoAccueilCheminR2={photoAccueil}
+                      videoAccueilCheminR2={videoAccueil}
+                      enfants={
+                        <>
+                          {photoAccueil && (
+                            <>
+                              <img src={urlMedia(photoAccueil)} alt="ASOFASO" className="absolute inset-0 w-full h-full object-cover" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-brand-deep/90 via-brand-deep/20 to-brand-deep/70" />
+                            </>
+                          )}
 
-                    <div className="relative z-10 flex flex-wrap items-center gap-2">
-                      <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-brand-gold">
-                        Siège · Noisiel (France)
-                      </span>
-                      <span className="text-xs text-white/80">3 Cours de Luzard</span>
-                    </div>
+                          <div className="relative z-10 flex flex-wrap items-center gap-2">
+                            <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-brand-gold">
+                              Siège · Noisiel (France)
+                            </span>
+                            <span className="text-xs text-white/80">3 Cours de Luzard</span>
+                          </div>
 
-                    {!photoAccueil && (
-                      <div className="relative z-10 my-7 space-y-4">
-                        <div className="w-12 h-12 rounded-2xl bg-white/10 border border-brand-gold/40 flex items-center justify-center">
-                          <HandHeart className="w-6 h-6 text-brand-gold" />
-                        </div>
-                        <h2 className="font-editorial text-2xl font-semibold leading-snug">Entraide, dignité et solidarité humaine.</h2>
-                        <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-                          Photographie officielle de l&apos;association à intégrer dès validation par le bureau exécutif.
-                        </p>
-                      </div>
-                    )}
+                          {!photoAccueil && (
+                            <div className="relative z-10 my-7 space-y-4">
+                              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-brand-gold/40 flex items-center justify-center">
+                                <HandHeart className="w-6 h-6 text-brand-gold" />
+                              </div>
+                              <h2 className="font-editorial text-2xl font-semibold leading-snug">Entraide, dignité et solidarité humaine.</h2>
+                              <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
+                                Photographie officielle de l&apos;association à intégrer dès validation par le bureau exécutif.
+                              </p>
+                            </div>
+                          )}
 
-                    <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between gap-3 text-xs">
-                      <div>
-                        <p className="text-white/70">Permanence mensuelle</p>
-                        <p className="font-heading font-semibold text-brand-gold">Dernier samedi du mois · 09h–18h</p>
-                      </div>
-                    </div>
+                          <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between gap-3 text-xs">
+                            <div>
+                              <p className="text-white/70">Permanence mensuelle</p>
+                              <p className="font-heading font-semibold text-brand-gold">Dernier samedi du mois · 09h–18h</p>
+                            </div>
+                          </div>
+                        </>
+                      }
+                    />
                   </div>
                 </div>
               </div>

@@ -930,6 +930,10 @@ export const demandesAdhesion = sqliteTable(
 export const parametresSite = sqliteTable("parametres_site", {
   id: integer("id").primaryKey(),
   photoAccueilCheminR2: text("photo_accueil_chemin_r2"),
+  // Vidéo de présentation jouée en ligne dans l'encart d'accueil (remplace la
+  // photo au clic sur lecture, sans changer de page) — même stockage R2 que
+  // les images, distingué par son type MIME côté upload.
+  videoAccueilCheminR2: text("video_accueil_chemin_r2"),
   logoCheminR2: text("logo_chemin_r2"),
   // Réseaux sociaux affichés sur le site vitrine (en-tête de la page d'accueil) :
   // chaque champ est l'URL complète du profil, ou null si non renseigné/masqué.

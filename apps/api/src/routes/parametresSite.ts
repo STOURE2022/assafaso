@@ -12,6 +12,7 @@ const exigerEcriture = exigerRole("admin_web", "Administrateur");
 function versReponse(ligne: typeof parametresSite.$inferSelect | undefined) {
   return {
     photoAccueilCheminR2: ligne?.photoAccueilCheminR2 ?? null,
+    videoAccueilCheminR2: ligne?.videoAccueilCheminR2 ?? null,
     logoCheminR2: ligne?.logoCheminR2 ?? null,
     facebookUrl: ligne?.facebookUrl ?? null,
     twitterUrl: ligne?.twitterUrl ?? null,
@@ -29,6 +30,7 @@ function versReponse(ligne: typeof parametresSite.$inferSelect | undefined) {
 
 interface CorpsParametresSite {
   photoAccueilCheminR2?: string | null;
+  videoAccueilCheminR2?: string | null;
   logoCheminR2?: string | null;
   facebookUrl?: string | null;
   twitterUrl?: string | null;
@@ -61,6 +63,7 @@ parametresSiteRouter.put("/", exigerEcriture, async (c) => {
 
   const maj: Record<string, unknown> = { modifieLe: maintenant };
   if ("photoAccueilCheminR2" in body) maj.photoAccueilCheminR2 = body.photoAccueilCheminR2 ?? null;
+  if ("videoAccueilCheminR2" in body) maj.videoAccueilCheminR2 = body.videoAccueilCheminR2 ?? null;
   if ("logoCheminR2" in body) maj.logoCheminR2 = body.logoCheminR2 ?? null;
   if ("facebookUrl" in body) maj.facebookUrl = body.facebookUrl ?? null;
   if ("twitterUrl" in body) maj.twitterUrl = body.twitterUrl ?? null;

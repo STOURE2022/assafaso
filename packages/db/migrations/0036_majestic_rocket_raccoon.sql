@@ -1,0 +1,1 @@
+ALTER TABLE `parametres_site` ADD `video_accueil_chemin_r2` text;

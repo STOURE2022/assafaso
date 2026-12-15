@@ -90,6 +90,11 @@ export async function obtenirPhotoAccueil(): Promise<string | null> {
   return photoAccueilCheminR2;
 }
 
+export async function obtenirVideoAccueil(): Promise<string | null> {
+  const { videoAccueilCheminR2 } = await api<{ videoAccueilCheminR2: string | null }>("/parametres");
+  return videoAccueilCheminR2;
+}
+
 export async function obtenirLogo(): Promise<string | null> {
   const { logoCheminR2 } = await api<{ logoCheminR2: string | null }>("/parametres");
   return logoCheminR2;

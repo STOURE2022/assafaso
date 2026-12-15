@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { api, ApiError } from "../../lib/api";
-import { uploaderPhoto, urlMedia } from "../../lib/siteMedias";
+import { uploaderPhoto, uploaderVideo, urlMedia } from "../../lib/siteMedias";
 import type { Utilisateur } from "../../hooks/useSession";
 
 interface Mission {
@@ -644,6 +644,7 @@ function OngletActualites({ peutEcrire }: { peutEcrire: boolean }) {
 
 interface ParametresSite {
   photoAccueilCheminR2: string | null;
+  videoAccueilCheminR2: string | null;
   logoCheminR2: string | null;
   facebookUrl: string | null;
   twitterUrl: string | null;
@@ -909,6 +910,104 @@ function BlocImageParametre({
   );
 }
 
+const TAILLE_MAX_VIDEO_MO = 80;
+
+function BlocVideoParametre({
+  peutEcrire,
+  valeur,
+  onChange,
+}: {
+  peutEcrire: boolean;
+  valeur: string | null;
+  onChange: (chemin: string | null) => void;
+}) {
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [apercu, setApercu] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const [enregistre, setEnregistre] = useState(false);
+
+  function choisirFichier(f: File | null) {
+    setErreur(null);
+    if (f && f.size > TAILLE_MAX_VIDEO_MO * 1024 * 1024) {
+      setErreur(`Vidéo trop lourde (max ${TAILLE_MAX_VIDEO_MO} Mo).`);
+      return;
+    }
+    setFichier(f);
+    setApercu(f ? URL.createObjectURL(f) : null);
+    setEnregistre(false);
+  }
+
+  async function enregistrer() {
+    if (!fichier) return;
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const chemin = await uploaderVideo(fichier);
+      await api("/site/parametres", { method: "PUT", body: JSON.stringify({ videoAccueilCheminR2: chemin }) });
+      onChange(chemin);
+      setEnregistre(true);
+      choisirFichier(null);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  async function supprimer() {
+    if (!confirm("Retirer la vidéo de présentation ?")) return;
+    try {
+      await api("/site/parametres", { method: "PUT", body: JSON.stringify({ videoAccueilCheminR2: null }) });
+      onChange(null);
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-[var(--color-text-muted)] m-0">
+        Vidéo jouable directement dans l&apos;encart d&apos;accueil du site public (clic sur lecture, sans changer de page). Sans vidéo, seule la photo
+        d&apos;accueil s&apos;affiche. Max {TAILLE_MAX_VIDEO_MO} Mo.
+      </p>
+      <ErreurLigne erreur={erreur} />
+      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col sm:flex-row gap-5">
+        <div className="flex flex-col items-center gap-2 flex-none">
+          {apercu || valeur ? (
+            <video src={apercu ?? urlMedia(valeur!)} controls className="w-48 h-32 object-cover rounded-2xl bg-black" />
+          ) : (
+            <div className="w-48 h-32 rounded-2xl bg-[var(--color-surface-2)] border border-dashed border-[var(--color-border)] flex items-center justify-center text-xs text-[var(--color-text-muted)] text-center px-2">
+              Aucune vidéo
+            </div>
+          )}
+          {peutEcrire && (
+            <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+              Choisir une vidéo
+              <input type="file" accept="video/*" onChange={(e) => choisirFichier(e.target.files?.[0] ?? null)} className="hidden" />
+            </label>
+          )}
+        </div>
+        {peutEcrire && (
+          <div className="flex-1 flex flex-col justify-end gap-2">
+            {enregistre && <div className="text-xs text-[var(--color-success)] font-bold">Mise à jour.</div>}
+            <div className="flex gap-2">
+              <Button onClick={enregistrer} disabled={!fichier || enCours}>
+                {enCours ? "Envoi…" : "Enregistrer"}
+              </Button>
+              {valeur && (
+                <Button variante="secondaire" onClick={supprimer}>
+                  Retirer
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function OngletAccueil({ peutEcrire }: { peutEcrire: boolean }) {
   const [parametres, setParametres] = useState<ParametresSite | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -950,6 +1049,14 @@ function OngletAccueil({ peutEcrire }: { peutEcrire: boolean }) {
           texteSupprimer="Retirer la photo d'accueil et revenir à l'encart par défaut ?"
           valeur={parametres.photoAccueilCheminR2}
           onChange={(chemin) => setParametres((p) => (p ? { ...p, photoAccueilCheminR2: chemin } : p))}
+        />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold m-0 mb-2">🎬 Vidéo de présentation</h2>
+        <BlocVideoParametre
+          peutEcrire={peutEcrire}
+          valeur={parametres.videoAccueilCheminR2}
+          onChange={(chemin) => setParametres((p) => (p ? { ...p, videoAccueilCheminR2: chemin } : p))}
         />
       </div>
       <div>
