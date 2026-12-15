@@ -1,13 +1,13 @@
 import type { ReseauxSociaux as ReseauxSociauxType } from "../services/api";
 
-const TAILLE_DEFAUT = "w-9 h-9";
+const TAILLE_DEFAUT = "w-16 h-16";
 
 const RESEAUX = [
   { champ: "facebookUrl", icone: "/reseaux/facebook.png", libelle: "Facebook", taille: TAILLE_DEFAUT },
   { champ: "twitterUrl", icone: "/reseaux/x.png", libelle: "X (Twitter)", taille: TAILLE_DEFAUT },
   { champ: "instagramUrl", icone: "/reseaux/instagram.png", libelle: "Instagram", taille: TAILLE_DEFAUT },
   { champ: "tiktokUrl", icone: "/reseaux/tiktok.png", libelle: "TikTok", taille: TAILLE_DEFAUT },
-  { champ: "youtubeUrl", icone: "/reseaux/youtube.png", libelle: "YouTube", taille: "w-12 h-12" },
+  { champ: "youtubeUrl", icone: "/reseaux/youtube.png", libelle: "YouTube", taille: "w-20 h-20" },
 ] as const satisfies ReadonlyArray<{ champ: keyof ReseauxSociauxType; icone: string; libelle: string; taille: string }>;
 
 /** N'affiche que les réseaux dont l'URL est renseignée côté admin ; rien si aucun. */
@@ -25,8 +25,8 @@ export function ReseauxSociaux({ reseaux }: { reseaux: ReseauxSociauxType }) {
           rel="noopener noreferrer"
           aria-label={r.libelle}
           title={r.libelle}
-          style={{ animationDelay: `${idx * 0.25}s` }}
-          className={`${r.taille} icone-reseau-brille rounded-full overflow-hidden hover:scale-110 transition-transform shrink-0`}
+          style={{ animationDelay: `${idx * 0.4}s` }}
+          className={`${r.taille} icone-reseau-flotte rounded-full overflow-hidden hover:scale-110 transition-transform shrink-0`}
         >
           <img src={r.icone} alt="" className="w-full h-full object-cover" />
         </a>

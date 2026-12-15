@@ -97,20 +97,22 @@ body {
   }
 }
 
-/* Léger scintillement des icônes réseaux sociaux (halo doré discret, en continu) */
-@keyframes icone-reseau-pulse {
+/* Flottement décalé des icônes réseaux sociaux : chaque icône monte/descend
+   doucement, mais pas en même temps que ses voisines (décalage posé via
+   animationDelay inline, voir ReseauxSociaux.tsx) — effet de vague discret. */
+@keyframes icone-reseau-flotte {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(201, 164, 92, 0.45), var(--shadow-subtle);
+    transform: translateY(0);
   }
   50% {
-    box-shadow: 0 0 6px 3px rgba(201, 164, 92, 0.35), var(--shadow-subtle);
+    transform: translateY(-9px);
   }
 }
-.icone-reseau-brille {
-  animation: icone-reseau-pulse 2.8s ease-in-out infinite;
+.icone-reseau-flotte {
+  animation: icone-reseau-flotte 2.4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .icone-reseau-brille {
+  .icone-reseau-flotte {
     animation: none;
   }
 }
