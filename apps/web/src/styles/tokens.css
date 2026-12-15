@@ -95,3 +95,83 @@ select option {
   background-color: var(--color-surface);
   color: var(--color-text);
 }
+
+/* Carte « À ne pas manquer » (espace adhérent) : entrée douce au chargement,
+   icône qui respire, bulles décoratives qui dérivent lentement — donne un peu
+   de vie à une information importante sans distraire de sa lecture. */
+@keyframes assofaso-entree-carte {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes assofaso-respiration {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes assofaso-derive {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(10px, -10px) scale(1.08);
+  }
+}
+
+/* Lueur dorée qui pulse sur les bords gauche et droit — la composante
+   "0 10px 25px" (ombre portée sous la carte) reste présente à chaque étape
+   pour ne pas la perdre pendant que l'animation pilote le box-shadow. */
+@keyframes assofaso-brille-cotes {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 25px rgba(0, 0, 0, 0.25),
+      -6px 0 16px rgba(255, 214, 140, 0.12),
+      6px 0 16px rgba(255, 214, 140, 0.12);
+  }
+  50% {
+    box-shadow:
+      0 10px 25px rgba(0, 0, 0, 0.25),
+      -10px 0 28px rgba(255, 214, 140, 0.45),
+      10px 0 28px rgba(255, 214, 140, 0.45);
+  }
+}
+
+.assofaso-carte-animee {
+  animation:
+    assofaso-entree-carte 0.6s ease-out both,
+    assofaso-brille-cotes 3.2s ease-in-out 0.6s infinite;
+}
+
+.assofaso-icone-respire {
+  animation: assofaso-respiration 2.8s ease-in-out infinite;
+}
+
+.assofaso-blob-derive-1 {
+  animation: assofaso-derive 9s ease-in-out infinite;
+}
+
+.assofaso-blob-derive-2 {
+  animation: assofaso-derive 12s ease-in-out infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assofaso-carte-animee,
+  .assofaso-icone-respire,
+  .assofaso-blob-derive-1,
+  .assofaso-blob-derive-2 {
+    animation: none;
+  }
+}
