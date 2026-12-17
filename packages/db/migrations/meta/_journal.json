@@ -260,6 +260,13 @@
       "when": 1797351226259,
       "tag": "0036_majestic_rocket_raccoon",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797525050401,
+      "tag": "0037_fancy_killmonger",
+      "breakpoints": true
     }
   ]
 }

@@ -92,6 +92,13 @@ export const parametresAssociation = sqliteTable("parametres_association", {
   // payer jusqu'à 3 ans d'avance en une fois sans bloquer un usage légitime.
   plafondDeclarationsParJour: integer("plafond_declarations_par_jour").notNull().default(36),
   delaiAlerteDeclarationJours: integer("delai_alerte_declaration_jours").notNull().default(3),
+  // Reçu annuel de cotisations (envoyé aux comptes à jour à la date configurée
+  // ci-dessous) : `derniereAnneeRecusAnnuelsGeneres` empêche le cron quotidien
+  // de régénérer la volée chaque jour une fois l'échéance de l'année passée.
+  recusAnnuelsActif: integer("recus_annuels_actif", { mode: "boolean" }).notNull().default(true),
+  recusAnnuelsMois: integer("recus_annuels_mois").notNull().default(12),
+  recusAnnuelsJour: integer("recus_annuels_jour").notNull().default(5),
+  derniereAnneeRecusAnnuelsGeneres: integer("derniere_annee_recus_annuels_generes"),
   modifieLe: text("modifie_le").notNull(),
   modifiePar: integer("modifie_par").references(() => utilisateurs.id),
 });
@@ -567,7 +574,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille", "recus_annuels"],
     }).notNull(),
     titre: text("titre").notNull(),
     message: text("message"),
@@ -587,7 +594,7 @@ export const preferencesNotification = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille", "recus_annuels"],
     }).notNull(),
     dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
     push: integer("push", { mode: "boolean" }).notNull().default(false),
@@ -601,6 +608,10 @@ export const preferencesNotification = sqliteTable(
  * qui n'en avaient pas encore). Un paiement annulé n'efface jamais son reçu :
  * un avoir distinct (type "Avoir") est émis et référence le reçu d'origine via
  * `recuOrigineId`. Numérotation séquentielle annuelle (unique par `annee`+`sequence`).
+ *
+ * "RecuAnnuel" (reçu récapitulatif des cotisations de l'année, un par compte et
+ * par année) ne se rattache à aucun paiement précis : `paiementId` est alors
+ * `null`, et `montant`/`periodeLibelle` couvrent l'année entière.
  */
 export const recus = sqliteTable(
   "recus",
@@ -609,10 +620,8 @@ export const recus = sqliteTable(
     numero: text("numero").notNull(),
     annee: integer("annee").notNull(),
     sequence: integer("sequence").notNull(),
-    type: text("type", { enum: ["Recu", "Avoir"] }).notNull().default("Recu"),
-    paiementId: integer("paiement_id")
-      .notNull()
-      .references(() => paiements.id),
+    type: text("type", { enum: ["Recu", "Avoir", "RecuAnnuel"] }).notNull().default("Recu"),
+    paiementId: integer("paiement_id").references(() => paiements.id),
     compteNumero: integer("compte_numero")
       .notNull()
       .references(() => comptes.numero, { onUpdate: "cascade" }),

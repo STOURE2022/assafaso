@@ -43,7 +43,8 @@ export type CategorieNotification =
   | "declaration_paiement"
   | "demande_coordonnees"
   | "demande_adhesion"
-  | "age_limite_famille";
+  | "age_limite_famille"
+  | "recus_annuels";
 
 interface MetaCategorie {
   titre: string;
@@ -116,6 +117,11 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
     titre: "Titulaire ou conjoint d'un compte Famille approchant ou ayant atteint l'âge limite",
     libelleRoles: "Administrateur, Trésorier, Secrétaire",
     roles: ["Administrateur", "Tresorier", "Secretaire"],
+  },
+  recus_annuels: {
+    titre: "Reçus annuels de cotisations envoyés",
+    libelleRoles: "Trésorier, Administrateur",
+    roles: ["Administrateur", "Tresorier"],
   },
 };
 

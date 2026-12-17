@@ -48,6 +48,9 @@ const CHAMPS_MODIFIABLES = [
   "seuilValidationAutoReleve",
   "plafondDeclarationsParJour",
   "delaiAlerteDeclarationJours",
+  "recusAnnuelsActif",
+  "recusAnnuelsMois",
+  "recusAnnuelsJour",
 ] as const;
 
 parametres.put("/", async (c) => {

@@ -35,6 +35,14 @@ interface PaiementAdherent {
   recuId: number | null;
 }
 
+interface RecuAnnuelAdherent {
+  id: number;
+  numero: string;
+  annee: number;
+  montant: number;
+  genereLe: string;
+}
+
 interface DonneesAdherent {
   compte: {
     numero: number;
@@ -67,6 +75,7 @@ interface DonneesAdherent {
   };
   personnes: Array<{ nom: string; prenom: string; role: string }>;
   paiements: PaiementAdherent[];
+  recusAnnuels: RecuAnnuelAdherent[];
   assembleesAVenir: Array<{ id: number; titre: string; date: string; lieu: string | null }>;
   demandesPersonnes: DemandePersonne[];
   demandesCoordonnees: DemandeCoordonnees[];
@@ -638,6 +647,27 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
             </table>
           </div>
           {donnees.paiements.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-4">Aucun paiement enregistré.</div>}
+        </div>
+
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
+          <h2 className="text-base font-extrabold m-0 mb-3">Reçus annuels</h2>
+          {donnees.recusAnnuels.length === 0 ? (
+            <div className="text-sm text-[var(--color-text-muted)] text-center py-4">Aucun reçu annuel pour le moment.</div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {donnees.recusAnnuels.map((r) => (
+                <div key={r.id} className="flex justify-between items-center gap-3 bg-[var(--color-surface-2)] rounded-lg px-3.5 py-2.5">
+                  <div>
+                    <div className="font-bold text-sm">Année {r.annee}</div>
+                    <div className="text-xs text-[var(--color-text-muted)]">{euros(r.montant)} de cotisations versées</div>
+                  </div>
+                  <a href={`/api/membre/recus/${r.id}/pdf`} className="text-xs font-bold text-[var(--color-primary)] no-underline">
+                    ⭳ Reçu annuel
+                  </a>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

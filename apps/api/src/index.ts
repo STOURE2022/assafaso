@@ -17,6 +17,7 @@ import tableauDeBordRouter from "./routes/tableauDeBord";
 import exportsRouter from "./routes/exports";
 import relancesRouter from "./routes/relances";
 import recusRouter from "./routes/recus";
+import recusAnnuelsRouter from "./routes/recusAnnuels";
 import notificationsRouter from "./routes/notifications";
 import diagnosticsRouter from "./routes/diagnostics";
 import dossiersDecesRouter from "./routes/dossiersDeces";
@@ -40,6 +41,7 @@ import siteMediasRouter from "./routes/siteMedias";
 import parametresSiteRouter from "./routes/parametresSite";
 import { createDb } from "@asofaso/db";
 import { genererResumeQuotidien } from "./lib/notifications";
+import { envoyerRecusAnnuelsSiEcheance } from "./lib/recus";
 import type { Env, Variables } from "./types";
 
 const app = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -81,6 +83,7 @@ app.route("/api/tableau-de-bord", tableauDeBordRouter);
 app.route("/api/exports", exportsRouter);
 app.route("/api/relances", relancesRouter);
 app.route("/api/recus", recusRouter);
+app.route("/api/recus-annuels", recusAnnuelsRouter);
 app.route("/api/notifications", notificationsRouter);
 app.route("/api/diagnostics", diagnosticsRouter);
 app.route("/api/dossiers-deces", dossiersDecesRouter);
@@ -157,5 +160,8 @@ export default {
   async scheduled(_event: ScheduledEvent, env: Env) {
     const db = createDb(env.DB);
     await genererResumeQuotidien(db, env.DB);
+    // Reçus annuels de cotisations (date d'échéance configurable, cf. Paramètres) :
+    // n'agit qu'une fois la date atteinte, jamais plus d'une fois par an.
+    await envoyerRecusAnnuelsSiEcheance(env, db, env.DB);
   },
 };

@@ -18,6 +18,7 @@ import { RapportRetards } from "./pages/RapportRetards";
 import { RelancesAFaire } from "./pages/RelancesAFaire";
 import { ModelesRelance } from "./pages/ModelesRelance";
 import { Recus } from "./pages/Recus";
+import { RecusAnnuels } from "./pages/RecusAnnuels";
 import { PreferencesNotifications } from "./pages/PreferencesNotifications";
 import { Aide } from "./pages/Aide";
 import { InstallerApplication } from "./pages/InstallerApplication";
@@ -187,6 +188,10 @@ export function App() {
           <Route
             path="recus"
             element={utilisateur.role !== "admin_web" ? <Recus utilisateur={utilisateur} /> : <Navigate to="/" replace />}
+          />
+          <Route
+            path="recus-annuels"
+            element={utilisateur.role !== "admin_web" ? <RecusAnnuels utilisateur={utilisateur} /> : <Navigate to="/" replace />}
           />
           <Route path="notifications/preferences" element={<PreferencesNotifications />} />
           <Route path="aide" element={<Aide utilisateur={utilisateur} />} />

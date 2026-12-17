@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
@@ -96,6 +97,24 @@ export function Recus({ utilisateur }: { utilisateur: Utilisateur }) {
           </div>
         )}
       </div>
+
+      <Link
+        to="/recus-annuels"
+        className="flex items-center justify-between gap-4 bg-[var(--color-primary)]/10 border-2 border-[var(--color-primary)]/30 rounded-2xl px-5 py-4 no-underline hover:bg-[var(--color-primary)]/15 hover:border-[var(--color-primary)]/50 transition"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[var(--color-primary)] text-white flex items-center justify-center text-xl flex-none">
+            📅
+          </div>
+          <div>
+            <div className="font-extrabold text-[var(--color-text)]">Reçus annuels de cotisations</div>
+            <div className="text-sm text-[var(--color-text-muted)]">
+              Envoyés automatiquement aux comptes à jour · génération manuelle disponible pour les autres.
+            </div>
+          </div>
+        </div>
+        <span className="text-[var(--color-primary)] font-extrabold text-xl flex-none">→</span>
+      </Link>
 
       {erreur && <div className="text-sm text-[var(--color-danger)]">{erreur}</div>}
 

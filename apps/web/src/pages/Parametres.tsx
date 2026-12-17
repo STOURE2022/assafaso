@@ -30,6 +30,9 @@ interface ParametresAssociation {
   modeleRelanceNiveau1: string | null;
   validationAutoReleveActive: boolean;
   seuilValidationAutoReleve: number;
+  recusAnnuelsActif: boolean;
+  recusAnnuelsMois: number;
+  recusAnnuelsJour: number;
 }
 
 function euros(centimes: number): string {
@@ -39,6 +42,21 @@ function euros(centimes: number): string {
 function centimesVersEntreeEuros(centimes: number): string {
   return (centimes / 100).toString();
 }
+
+const MOIS_ANNEE = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
 
 function entreeEurosVersCentimes(valeur: string): number {
   return Math.round(Number(valeur) * 100);
@@ -351,6 +369,67 @@ export function Parametres() {
                 className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
               />
             </label>
+          </div>
+        )}
+      </section>
+
+      <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="text-base font-extrabold m-0">Reçus annuels de cotisations</h2>
+        <p className="text-sm text-[var(--color-text-muted)] m-0 max-w-lg">
+          Envoyés automatiquement une fois par an aux comptes à jour, à la date ci-dessous (par défaut le 5 décembre). Les comptes en
+          retard peuvent toujours être générés manuellement depuis{" "}
+          <Link to="/recus-annuels" className="font-bold underline">
+            Reçus annuels
+          </Link>
+          .
+        </p>
+        {!edition ? (
+          <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">Envoi automatique</dt>
+            <dd className="font-semibold m-0">{donnees.recusAnnuelsActif ? "Activé" : "Désactivé"}</dd>
+            <dt className="text-[var(--color-text-muted)]">Date d'envoi</dt>
+            <dd className="font-semibold m-0">
+              Le {donnees.recusAnnuelsJour} {MOIS_ANNEE[donnees.recusAnnuelsMois - 1]}
+            </dd>
+          </dl>
+        ) : (
+          <div className="flex flex-col gap-3 max-w-md">
+            <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={brouillon?.recusAnnuelsActif ?? false}
+                onChange={(e) => setBrouillon((b) => (b ? { ...b, recusAnnuelsActif: e.target.checked } : b))}
+                className="w-4 h-4"
+              />
+              Activer l'envoi automatique
+            </label>
+            <div className="flex gap-3">
+              <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                Mois
+                <select
+                  value={brouillon?.recusAnnuelsMois ?? 12}
+                  onChange={(e) => setBrouillon((b) => (b ? { ...b, recusAnnuelsMois: Number(e.target.value) } : b))}
+                  className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+                >
+                  {MOIS_ANNEE.map((libelle, i) => (
+                    <option key={libelle} value={i + 1}>
+                      {libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                Jour
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={brouillon?.recusAnnuelsJour ?? 5}
+                  onChange={(e) => setBrouillon((b) => (b ? { ...b, recusAnnuelsJour: Number(e.target.value) } : b))}
+                  className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm w-24"
+                />
+              </label>
+            </div>
           </div>
         )}
       </section>

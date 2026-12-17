@@ -327,6 +327,12 @@ membre.get("/tableau-de-bord", async (c) => {
     .where(and(eq(recusTable.compteNumero, session.compteNumero), eq(recusTable.type, "Recu")));
   const recuParPaiement = new Map(recusDuCompte.map((r) => [r.paiementId, r]));
 
+  const recusAnnuelsDuCompte = await db
+    .select({ id: recusTable.id, numero: recusTable.numero, annee: recusTable.annee, montant: recusTable.montant, genereLe: recusTable.genereLe })
+    .from(recusTable)
+    .where(and(eq(recusTable.compteNumero, session.compteNumero), eq(recusTable.type, "RecuAnnuel")))
+    .orderBy(desc(recusTable.annee));
+
   const demandesPersonnesDuCompte = await db
     .select({
       id: demandesPersonnes.id,
@@ -410,6 +416,7 @@ membre.get("/tableau-de-bord", async (c) => {
         mode: p.mode,
         recuId: recuParPaiement.get(p.id)?.id ?? null,
       })),
+    recusAnnuels: recusAnnuelsDuCompte,
   });
 });
 

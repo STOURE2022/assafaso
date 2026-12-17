@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { comptes as comptesTable, createDb, paiements as paiementsTable, recus as recusTable } from "@asofaso/db";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, ne } from "drizzle-orm";
 import { exigerRole } from "../middleware/roles";
 import { assurerRecuPourPaiement } from "../lib/recus";
 import { consignerAudit } from "../lib/audit";
@@ -34,6 +34,9 @@ recusRouter.get("/", async (c) => {
     })
     .from(recusTable)
     .innerJoin(comptesTable, eq(recusTable.compteNumero, comptesTable.numero))
+    // Les reçus annuels (récapitulatifs, sans paiement associé) ont leur propre
+    // écran de gestion : /recus-annuels, cf. apps/api/src/routes/recusAnnuels.ts.
+    .where(ne(recusTable.type, "RecuAnnuel"))
     .orderBy(desc(recusTable.genereLe));
 
   const paiementsLignes = await db
@@ -50,7 +53,7 @@ recusRouter.get("/", async (c) => {
   const numeroParId = new Map(lignes.map((l) => [l.id, l.numero]));
 
   let resultats = lignes.map((l) => {
-    const paiement = paiementParId.get(l.paiementId);
+    const paiement = l.paiementId !== null ? paiementParId.get(l.paiementId) : undefined;
     return {
       id: l.id,
       numero: l.numero,
