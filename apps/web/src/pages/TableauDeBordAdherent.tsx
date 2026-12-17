@@ -95,6 +95,7 @@ function badgePaiement(statut: string): { libelle: string; statut: "succes" | "a
 }
 
 const MOIS_LIBELLES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+const TAILLE_PAGE_PAIEMENTS = 6;
 const LIBELLES_MODE: Record<string, string> = { Especes: "Espèces", Virement: "Virement", Wero: "Wero", Cheque: "Chèque", Carte: "Carte", Autre: "Autre" };
 const LIBELLES_TYPE: Record<string, string> = { Cotisation: "Cotisation", Adhesion: "Frais d'adhésion", Autre: "Autre" };
 
@@ -124,6 +125,9 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
   const [donnees, setDonnees] = useState<DonneesAdherent | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [annee, setAnnee] = useState(new Date().getFullYear());
+
+  const [filtreMoisPaiements, setFiltreMoisPaiements] = useState("");
+  const [pagePaiements, setPagePaiements] = useState(1);
 
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
   const [nomMembre, setNomMembre] = useState("");
@@ -306,6 +310,17 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
   }
 
   const grille = useMemo(() => (donnees ? construireGrille(donnees, annee) : []), [donnees, annee]);
+
+  const paiementsFiltres = useMemo(
+    () => (donnees ? donnees.paiements.filter((p) => !filtreMoisPaiements || p.moisConcerne?.slice(0, 7) === filtreMoisPaiements) : []),
+    [donnees, filtreMoisPaiements]
+  );
+  const totalPagesPaiements = Math.max(1, Math.ceil(paiementsFiltres.length / TAILLE_PAGE_PAIEMENTS));
+  const pagePaiementsBornee = Math.min(pagePaiements, totalPagesPaiements);
+  const paiementsPage = paiementsFiltres.slice(
+    (pagePaiementsBornee - 1) * TAILLE_PAGE_PAIEMENTS,
+    pagePaiementsBornee * TAILLE_PAGE_PAIEMENTS
+  );
 
   async function deconnexion() {
     await onDeconnexion();
@@ -610,7 +625,32 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
         </div>
 
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
-          <h2 className="text-base font-extrabold m-0 mb-3">Paiements récents</h2>
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <h2 className="text-base font-extrabold m-0">Paiements récents</h2>
+            <label className="flex items-center gap-1.5 text-xs font-semibold">
+              Mois
+              <input
+                type="month"
+                value={filtreMoisPaiements}
+                onChange={(e) => {
+                  setFiltreMoisPaiements(e.target.value);
+                  setPagePaiements(1);
+                }}
+                className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1.5"
+              />
+              {filtreMoisPaiements && (
+                <button
+                  onClick={() => {
+                    setFiltreMoisPaiements("");
+                    setPagePaiements(1);
+                  }}
+                  className="text-xs font-bold text-[var(--color-primary)] bg-transparent border-none cursor-pointer"
+                >
+                  ✕
+                </button>
+              )}
+            </label>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
@@ -624,7 +664,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                 </tr>
               </thead>
               <tbody>
-                {donnees.paiements.slice(0, 12).map((p) => {
+                {paiementsPage.map((p) => {
                   const badge = badgePaiement(p.statut);
                   return (
                     <tr key={p.id}>
@@ -647,6 +687,38 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
             </table>
           </div>
           {donnees.paiements.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-4">Aucun paiement enregistré.</div>}
+          {donnees.paiements.length > 0 && paiementsFiltres.length === 0 && (
+            <div className="text-sm text-[var(--color-text-muted)] text-center py-4">Aucun paiement pour ce mois.</div>
+          )}
+          {totalPagesPaiements > 1 && (
+            <div className="flex justify-end items-center gap-2 mt-3">
+              <button
+                onClick={() => setPagePaiements((p) => Math.max(1, p - 1))}
+                disabled={pagePaiementsBornee <= 1}
+                className="w-7 h-7 rounded-lg border border-[var(--color-border)] bg-transparent cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                ‹
+              </button>
+              <select
+                value={pagePaiementsBornee}
+                onChange={(e) => setPagePaiements(Number(e.target.value))}
+                className="text-sm border border-[var(--color-border)] rounded-lg px-2 py-1.5"
+              >
+                {Array.from({ length: totalPagesPaiements }, (_, i) => i + 1).map((p) => (
+                  <option key={p} value={p}>
+                    {p}/{totalPagesPaiements}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => setPagePaiements((p) => Math.min(totalPagesPaiements, p + 1))}
+                disabled={pagePaiementsBornee >= totalPagesPaiements}
+                className="w-7 h-7 rounded-lg border border-[var(--color-border)] bg-transparent cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                ›
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
