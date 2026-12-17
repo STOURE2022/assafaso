@@ -63,6 +63,9 @@ export function Paiements({ utilisateur }: { utilisateur: Utilisateur }) {
   const [liste, setListe] = useState<{ total: number; resultats: PaiementLigne[] } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  const [filtreRecherche, setFiltreRecherche] = useState("");
+  const [filtreMois, setFiltreMois] = useState("");
+
   const [nouveauOuvert, setNouveauOuvert] = useState(false);
   const [rechercheCompte, setRechercheCompte] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -111,12 +114,18 @@ export function Paiements({ utilisateur }: { utilisateur: Utilisateur }) {
   }
 
   function rafraichir() {
-    api<{ total: number; resultats: PaiementLigne[] }>("/paiements?taille=30")
+    const params = new URLSearchParams({ taille: "30" });
+    if (filtreRecherche.trim()) params.set("compte", filtreRecherche.trim());
+    if (filtreMois) params.set("mois", filtreMois);
+    api<{ total: number; resultats: PaiementLigne[] }>(`/paiements?${params.toString()}`)
       .then(setListe)
       .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
   }
 
-  useEffect(rafraichir, []);
+  useEffect(() => {
+    const identifiant = setTimeout(rafraichir, filtreRecherche ? 200 : 0);
+    return () => clearTimeout(identifiant);
+  }, [filtreRecherche, filtreMois]);
 
   useEffect(() => {
     if (!rechercheCompte) {
@@ -260,6 +269,38 @@ export function Paiements({ utilisateur }: { utilisateur: Utilisateur }) {
           )}
           {peutEcrire && <Button onClick={() => setNouveauOuvert(true)}>+ Nouveau paiement</Button>}
         </div>
+      </div>
+
+      <div className="flex gap-3 flex-wrap items-end">
+        <label className="flex flex-col gap-1.5 text-sm font-semibold min-w-[220px]">
+          Personne
+          <input
+            placeholder="N° de compte ou nom…"
+            value={filtreRecherche}
+            onChange={(e) => setFiltreRecherche(e.target.value)}
+            className="text-sm px-3 py-2 rounded-lg border border-[var(--color-border)]"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Mois
+          <input
+            type="month"
+            value={filtreMois}
+            onChange={(e) => setFiltreMois(e.target.value)}
+            className="text-sm px-3 py-2 rounded-lg border border-[var(--color-border)]"
+          />
+        </label>
+        {(filtreRecherche || filtreMois) && (
+          <button
+            onClick={() => {
+              setFiltreRecherche("");
+              setFiltreMois("");
+            }}
+            className="text-sm font-bold text-[var(--color-primary)] bg-transparent border-none cursor-pointer py-2"
+          >
+            Réinitialiser
+          </button>
+        )}
       </div>
 
       {erreur && <div className="text-sm text-[var(--color-danger)]">{erreur}</div>}

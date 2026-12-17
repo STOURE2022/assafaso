@@ -57,7 +57,7 @@ paiementsRouter.get("/", async (c) => {
     .orderBy(desc(paiementsTable.creeLe));
 
   if (compteNumero) lignes = lignes.filter((l) => String(l.compteNumero) === compteNumero || l.nomPayeur.toLowerCase().includes(compteNumero.toLowerCase()));
-  if (mois) lignes = lignes.filter((l) => l.moisConcerne === mois);
+  if (mois) lignes = lignes.filter((l) => l.moisConcerne?.startsWith(mois));
   if (mode) lignes = lignes.filter((l) => l.mode === mode);
   if (statut) lignes = lignes.filter((l) => l.statut === statut);
 
