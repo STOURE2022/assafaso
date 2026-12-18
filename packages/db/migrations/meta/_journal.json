@@ -288,6 +288,20 @@
       "when": 1797588181590,
       "tag": "0040_blue_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1797609481976,
+      "tag": "0042_worried_payback",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797615218122,
+      "tag": "0043_exotic_puppet_master",
+      "breakpoints": true
     }
   ]
 }

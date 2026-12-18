@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { DemandesDocumentsCompte } from "../components/DemandesDocumentsCompte";
 import { api, ApiError } from "../lib/api";
 import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
 import type { Utilisateur } from "../hooks/useSession";
@@ -703,6 +704,8 @@ export function FicheCompte({ utilisateur }: { utilisateur: Utilisateur }) {
           </tbody>
         </table>
       </div>
+
+      <DemandesDocumentsCompte compteNumero={donnees.numero} peutEcrire={peutEcrire} />
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
         <div className="flex justify-between items-center mb-3">

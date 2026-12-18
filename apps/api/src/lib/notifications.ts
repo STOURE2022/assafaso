@@ -44,7 +44,8 @@ export type CategorieNotification =
   | "demande_coordonnees"
   | "demande_adhesion"
   | "age_limite_famille"
-  | "recus_annuels";
+  | "recus_annuels"
+  | "document_recu";
 
 interface MetaCategorie {
   titre: string;
@@ -122,6 +123,11 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
     titre: "Reçus annuels de cotisations envoyés",
     libelleRoles: "Trésorier, Administrateur",
     roles: ["Administrateur", "Tresorier"],
+  },
+  document_recu: {
+    titre: "Document demandé reçu d'un adhérent",
+    libelleRoles: "Administrateur, Trésorier, Secrétaire",
+    roles: ["Administrateur", "Tresorier", "Secretaire"],
   },
 };
 

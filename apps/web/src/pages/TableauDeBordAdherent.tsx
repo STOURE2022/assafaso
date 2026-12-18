@@ -43,6 +43,17 @@ interface RecuAnnuelAdherent {
   genereLe: string;
 }
 
+interface DemandeDocumentAdherent {
+  id: number;
+  libelle: string;
+  note: string | null;
+  statut: "EnAttente" | "Recu" | "Validee" | "Refusee";
+  documentNomOriginal: string | null;
+  motifRefus: string | null;
+  demandeLe: string;
+  recuLe: string | null;
+}
+
 interface DonneesAdherent {
   compte: {
     numero: number;
@@ -76,6 +87,7 @@ interface DonneesAdherent {
   personnes: Array<{ nom: string; prenom: string; role: string }>;
   paiements: PaiementAdherent[];
   recusAnnuels: RecuAnnuelAdherent[];
+  demandesDocuments: DemandeDocumentAdherent[];
   assembleesAVenir: Array<{ id: number; titre: string; date: string; lieu: string | null }>;
   demandesPersonnes: DemandePersonne[];
   demandesCoordonnees: DemandeCoordonnees[];
@@ -128,6 +140,9 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
 
   const [filtreMoisPaiements, setFiltreMoisPaiements] = useState("");
   const [pagePaiements, setPagePaiements] = useState(1);
+
+  const [envoiDocumentId, setEnvoiDocumentId] = useState<number | null>(null);
+  const [erreurDocument, setErreurDocument] = useState<string | null>(null);
 
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
   const [nomMembre, setNomMembre] = useState("");
@@ -258,6 +273,23 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
       setDonnees(d);
     } catch (e) {
       setErreur(e instanceof ApiError ? e.message : "Erreur de chargement.");
+    }
+  }
+
+  async function envoyerDocumentDemande(id: number, fichier: File) {
+    setEnvoiDocumentId(id);
+    setErreurDocument(null);
+    try {
+      const corps = new FormData();
+      corps.set("fichier", fichier);
+      const reponse = await fetch(`/api/membre/demandes-documents/${id}/envoyer`, { method: "POST", credentials: "include", body: corps });
+      const retour = await reponse.json().catch(() => ({}));
+      if (!reponse.ok) throw new ApiError(reponse.status, typeof retour.erreur === "string" ? retour.erreur : "Erreur d'envoi du document.");
+      await charger();
+    } catch (e) {
+      setErreurDocument(e instanceof ApiError ? e.message : "Erreur d'envoi du document.");
+    } finally {
+      setEnvoiDocumentId(null);
     }
   }
 
@@ -736,6 +768,77 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                   <a href={`/api/membre/recus/${r.id}/pdf`} className="text-xs font-bold text-[var(--color-primary)] no-underline">
                     ⭳ Reçu annuel
                   </a>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
+          <div className="flex justify-between items-center mb-1 flex-wrap gap-2">
+            <h2 className="text-base font-extrabold m-0">Demandes de l'administration</h2>
+            {donnees.demandesDocuments.some((d) => d.statut === "EnAttente") && (
+              <span className="bg-[var(--color-warning-bg)] text-[var(--color-warning)] text-xs font-extrabold rounded-full px-2.5 py-1">
+                {donnees.demandesDocuments.filter((d) => d.statut === "EnAttente").length} en attente
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[var(--color-text-muted)] mt-1 mb-3">Documents demandés par le secrétariat pour compléter votre dossier.</p>
+          {erreurDocument && <div className="text-sm text-[var(--color-danger)] mb-2">{erreurDocument}</div>}
+          {donnees.demandesDocuments.length === 0 ? (
+            <div className="text-sm text-[var(--color-text-muted)] text-center py-4">Aucun document demandé pour le moment.</div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {donnees.demandesDocuments.map((d) => (
+                <div key={d.id} className="flex flex-col gap-2 bg-[var(--color-surface-2)] rounded-xl p-3.5">
+                  <div className="flex justify-between items-start gap-3">
+                    <div>
+                      <div className="font-bold text-sm">{d.libelle}</div>
+                      {d.note && <div className="text-xs text-[var(--color-text-muted)] mt-0.5">{d.note}</div>}
+                      <div className="text-xs text-[var(--color-text-muted)] mt-1">Demandé le {new Date(d.demandeLe).toLocaleDateString("fr-FR")}</div>
+                      {d.statut === "Refusee" && d.motifRefus && (
+                        <div className="text-xs text-[var(--color-danger)] mt-1">Motif du refus : {d.motifRefus}</div>
+                      )}
+                    </div>
+                    <Badge
+                      statut={d.statut === "Validee" ? "succes" : d.statut === "Refusee" ? "danger" : d.statut === "Recu" ? "attention" : "neutre"}
+                    >
+                      {d.statut === "Validee"
+                        ? "Validé"
+                        : d.statut === "Refusee"
+                          ? "Refusé — renvoi attendu"
+                          : d.statut === "Recu"
+                            ? `Reçu le ${new Date(d.recuLe!).toLocaleDateString("fr-FR")}`
+                            : "En attente d'envoi"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {(d.statut === "Recu" || d.statut === "Validee") && d.documentNomOriginal && (
+                      <a
+                        href={`/api/membre/demandes-documents/${d.id}/document`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-bold text-[var(--color-primary)] no-underline bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-2.5 py-1.5"
+                      >
+                        ✓ {d.documentNomOriginal}
+                      </a>
+                    )}
+                    {d.statut !== "Validee" && (
+                      <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+                        {envoiDocumentId === d.id ? "Envoi…" : d.statut === "Recu" ? "Remplacer" : "+ Choisir un fichier"}
+                        <input
+                          type="file"
+                          className="hidden"
+                          disabled={envoiDocumentId !== null}
+                          onChange={(e) => {
+                            const fichier = e.target.files?.[0];
+                            if (fichier) envoyerDocumentDemande(d.id, fichier);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

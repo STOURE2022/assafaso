@@ -8,6 +8,7 @@ import {
   comptes as comptesTable,
   createDb,
   demandesCoordonnees,
+  demandesDocuments,
   demandesPersonnes,
   paiements as paiementsTable,
   parametresAssociation,
@@ -218,6 +219,83 @@ membre.post("/demandes-personnes", async (c) => {
 });
 
 /**
+ * Envoi (ou remplacement) du document demandé par le secrétariat (section
+ * 5.3 bis) : `statut` passe à "Recu" mais peut être renvoyé plusieurs fois —
+ * un nouvel envoi écrase simplement le précédent, jamais de double demande.
+ */
+membre.post("/demandes-documents/:id/envoyer", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const id = Number(c.req.param("id"));
+  const db = createDb(c.env.DB);
+  const demande = (await db.select().from(demandesDocuments).where(eq(demandesDocuments.id, id)).limit(1))[0];
+  if (!demande || demande.compteNumero !== session.compteNumero) return c.json({ erreur: "Demande introuvable." }, 404);
+
+  const body = await c.req.parseBody();
+  const fichier = body.fichier;
+  if (!(fichier instanceof File) || fichier.size === 0) return c.json({ erreur: "Fichier requis." }, 400);
+
+  const documentCheminR2 = `demandes-documents/${session.compteNumero}/${Date.now()}-${assainirNomFichier(fichier.name)}`;
+  const typeMime = fichier.type || "application/octet-stream";
+  await c.env.DOCUMENTS.put(documentCheminR2, await fichier.arrayBuffer(), { httpMetadata: { contentType: typeMime } });
+
+  const maintenant = new Date().toISOString();
+  await db
+    .update(demandesDocuments)
+    .set({
+      statut: "Recu",
+      documentCheminR2,
+      documentNomOriginal: fichier.name,
+      documentTypeMime: typeMime,
+      documentTailleOctets: fichier.size,
+      motifRefus: null,
+      recuLe: maintenant,
+      traiteLe: null,
+      traiteParUtilisateurId: null,
+    })
+    .where(eq(demandesDocuments.id, id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: null,
+    action: "membre.demande_document_envoyer",
+    cible: `compte:${session.compteNumero}`,
+    details: { demandeId: id, libelle: demande.libelle },
+  });
+
+  await notifierRole(db, "document_recu", {
+    titre: "Document demandé reçu",
+    message: `Compte N° ${session.compteNumero} a envoyé le document demandé : ${demande.libelle}.`,
+    lien: `/comptes/${session.compteNumero}`,
+  });
+
+  return c.json({ ok: true });
+});
+
+membre.get("/demandes-documents/:id/document", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const id = Number(c.req.param("id"));
+  const db = createDb(c.env.DB);
+  const demande = (await db.select().from(demandesDocuments).where(eq(demandesDocuments.id, id)).limit(1))[0];
+  if (!demande || demande.compteNumero !== session.compteNumero || !demande.documentCheminR2) {
+    return c.json({ erreur: "Document introuvable." }, 404);
+  }
+
+  const objet = await c.env.DOCUMENTS.get(demande.documentCheminR2);
+  if (!objet) return c.json({ erreur: "Fichier introuvable dans le stockage." }, 404);
+
+  const nomFichier = (demande.documentNomOriginal ?? "document").replace(/"/g, "");
+  const typeMime = demande.documentTypeMime || objet.httpMetadata?.contentType || "application/octet-stream";
+  const disposition = c.req.query("telecharger") ? "attachment" : "inline";
+
+  return new Response(objet.body as unknown as BodyInit, {
+    headers: { "Content-Type": typeMime, "Content-Disposition": `${disposition}; filename="${nomFichier}"` },
+  });
+});
+
+/**
  * Demande de modification des coordonnées (section 5.6) : jamais une mise à
  * jour directe du compte — toujours soumise à validation du trésorier ou de
  * l'administrateur. Un refus n'empêche pas une nouvelle demande.
@@ -346,6 +424,21 @@ membre.get("/tableau-de-bord", async (c) => {
     .where(eq(demandesPersonnes.compteNumero, session.compteNumero))
     .orderBy(desc(demandesPersonnes.creeLe));
 
+  const demandesDocumentsDuCompte = await db
+    .select({
+      id: demandesDocuments.id,
+      libelle: demandesDocuments.libelle,
+      note: demandesDocuments.note,
+      statut: demandesDocuments.statut,
+      documentNomOriginal: demandesDocuments.documentNomOriginal,
+      motifRefus: demandesDocuments.motifRefus,
+      demandeLe: demandesDocuments.demandeLe,
+      recuLe: demandesDocuments.recuLe,
+    })
+    .from(demandesDocuments)
+    .where(eq(demandesDocuments.compteNumero, session.compteNumero))
+    .orderBy(desc(demandesDocuments.demandeLe));
+
   const demandesCoordonneesDuCompte = await db
     .select({
       id: demandesCoordonnees.id,
@@ -417,6 +510,7 @@ membre.get("/tableau-de-bord", async (c) => {
         recuId: recuParPaiement.get(p.id)?.id ?? null,
       })),
     recusAnnuels: recusAnnuelsDuCompte,
+    demandesDocuments: demandesDocumentsDuCompte,
   });
 });
 

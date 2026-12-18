@@ -575,7 +575,7 @@ export const notifications = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille", "recus_annuels"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille", "recus_annuels", "document_recu"],
     }).notNull(),
     titre: text("titre").notNull(),
     message: text("message"),
@@ -595,7 +595,7 @@ export const preferencesNotification = sqliteTable(
       .notNull()
       .references(() => utilisateurs.id),
     categorie: text("categorie", {
-      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille", "recus_annuels"],
+      enum: ["resume_quotidien", "paiement_recu", "espece_agee", "compte_relancer", "import_termine", "ecart_remise", "dependant_eligibilite", "demande_personne", "declaration_paiement", "demande_coordonnees", "demande_adhesion", "age_limite_famille", "recus_annuels", "document_recu"],
     }).notNull(),
     dansApp: integer("dans_app", { mode: "boolean" }).notNull().default(true),
     push: integer("push", { mode: "boolean" }).notNull().default(false),
@@ -671,6 +671,39 @@ export const demandesPersonnes = sqliteTable(
     traiteParUtilisateurId: integer("traite_par_utilisateur_id").references(() => utilisateurs.id),
   },
   (t) => [index("idx_demandes_personnes_compte").on(t.compteNumero)]
+);
+
+/**
+ * Document demandé par le personnel à un adhérent précis (ex. pièce
+ * d'identité, attestation de domicile) : visible dans son espace adhérent
+ * ("Demandes de l'administration"), qui peut l'envoyer (ou le remplacer une
+ * fois déjà reçu — `statut` ne redescend jamais à "EnAttente" après l'envoi).
+ */
+export const demandesDocuments = sqliteTable(
+  "demandes_documents",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero")
+      .notNull()
+      .references(() => comptes.numero, { onUpdate: "cascade" }),
+    libelle: text("libelle").notNull(),
+    note: text("note"),
+    // "Recu" = fichier envoyé par l'adhérent, en attente de décision du
+    // personnel ; "Validee"/"Refusee" sont les décisions (un refus exige un
+    // motif et renvoie l'adhérent à "Recu" dès qu'il renvoie un nouveau fichier).
+    statut: text("statut", { enum: ["EnAttente", "Recu", "Validee", "Refusee"] }).notNull().default("EnAttente"),
+    documentCheminR2: text("document_chemin_r2"),
+    documentNomOriginal: text("document_nom_original"),
+    documentTypeMime: text("document_type_mime"),
+    documentTailleOctets: integer("document_taille_octets"),
+    motifRefus: text("motif_refus"),
+    demandeParUtilisateurId: integer("demande_par_utilisateur_id").references(() => utilisateurs.id),
+    demandeLe: text("demande_le").notNull(),
+    recuLe: text("recu_le"),
+    traiteLe: text("traite_le"),
+    traiteParUtilisateurId: integer("traite_par_utilisateur_id").references(() => utilisateurs.id),
+  },
+  (t) => [index("idx_demandes_documents_compte").on(t.compteNumero)]
 );
 
 /**
