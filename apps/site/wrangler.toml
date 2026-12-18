@@ -3,6 +3,20 @@ main = ".open-next/worker.js"
 compatibility_date = "2026-12-11"
 compatibility_flags = ["nodejs_compat"]
 
+# Domaines personnalisés (site vitrine), créés depuis le tableau de bord
+# Cloudflare. Déclarés ici pour qu'un déploiement futur ne les retire pas.
+[[routes]]
+pattern = "asofaso.fr"
+custom_domain = true
+
+[[routes]]
+pattern = "www.asofaso.fr"
+custom_domain = true
+
+[[routes]]
+pattern = "dev2.asofaso.fr"
+custom_domain = true
+
 # Généré par `@opennextjs/cloudflare` (npm run cf:build) : sortie du build
 # Next.js adaptée au runtime Workers, jamais committée (voir .gitignore).
 [assets]

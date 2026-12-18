@@ -2,6 +2,12 @@ name = "asofaso-api"
 main = "src/index.ts"
 compatibility_date = "2026-12-04"
 
+# Domaine personnalisé (espace adhérent/équipe), créé depuis le tableau de bord
+# Cloudflare. Déclaré ici pour qu'un déploiement futur ne le retire pas.
+[[routes]]
+pattern = "espace.asofaso.fr"
+custom_domain = true
+
 [dev]
 port = 8787
 
