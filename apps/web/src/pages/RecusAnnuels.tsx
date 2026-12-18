@@ -161,7 +161,11 @@ export function RecusAnnuels({ utilisateur }: { utilisateur: Utilisateur }) {
                     {r.nomPayeur} {r.prenomsPayeur}
                   </td>
                   <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">
-                    <Badge statut={r.aJour ? "succes" : "attention"}>{r.statutLabel}</Badge>
+                    {r.statutCompte !== "Actif" ? (
+                      <Badge statut="neutre">Compte clos</Badge>
+                    ) : (
+                      <Badge statut={r.aJour ? "succes" : "attention"}>{r.statutLabel}</Badge>
+                    )}
                   </td>
                   <td className="py-1.5 pr-3 border-b border-[var(--color-border)]">
                     {euros(r.montantAnnee)} <span className="text-[var(--color-text-muted)]">({r.nbMoisPayesAnnee} mois)</span>

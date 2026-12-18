@@ -37,8 +37,12 @@ function dateReferencePourAnnee(annee: number): Date {
   return maintenant < finAnnee ? maintenant : finAnnee;
 }
 
-function estAJour(statut: string): boolean {
-  return statut === "a_jour" || statut === "a_jour_avance";
+// Un compte clos/abandonné/exclu sans solde dû est considéré "à jour" par
+// `statutPaiementCompte` (plus rien à payer) — exact au sens comptable, mais
+// trompeur ici : un compte qui n'est plus Actif n'est jamais "à jour" au sens
+// cotisation en cours, et ne doit jamais entrer dans l'envoi groupé automatique.
+function estAJour(statutCompte: string, statutPaiement: string): boolean {
+  return statutCompte === "Actif" && (statutPaiement === "a_jour" || statutPaiement === "a_jour_avance");
 }
 
 async function construireLignes(c: { env: Env }, annee: number) {
@@ -76,7 +80,7 @@ async function construireLignes(c: { env: Env }, annee: number) {
       statutCompte: compte.statut,
       statut: detail.statut,
       statutLabel: detail.statutLabel,
-      aJour: estAJour(detail.statut),
+      aJour: estAJour(compte.statut, detail.statut),
       nbMoisPayesAnnee: paiementsAnnee.length,
       montantAnnee,
       recuAnnuel: recuAnnuel ? { id: recuAnnuel.id, numero: recuAnnuel.numero, montant: recuAnnuel.montant, genereLe: recuAnnuel.genereLe } : null,
