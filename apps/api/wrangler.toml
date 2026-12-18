@@ -4,6 +4,11 @@ compatibility_date = "2026-12-04"
 
 # Domaine personnalisé (espace adhérent/équipe), créé depuis le tableau de bord
 # Cloudflare. Déclaré ici pour qu'un déploiement futur ne le retire pas.
+# `workers_dev` explicite : sans ça, dès qu'une route est déclarée, Wrangler
+# désactive par défaut l'URL asofaso-api.touresoumailou19.workers.dev (utilisée
+# par scripts/verifier-deploiement-web.mjs entre autres).
+workers_dev = true
+
 [[routes]]
 pattern = "espace.asofaso.fr"
 custom_domain = true

@@ -5,6 +5,10 @@ compatibility_flags = ["nodejs_compat"]
 
 # Domaines personnalisés (site vitrine), créés depuis le tableau de bord
 # Cloudflare. Déclarés ici pour qu'un déploiement futur ne les retire pas.
+# `workers_dev` explicite : sans ça, dès qu'une route est déclarée, Wrangler
+# désactive par défaut l'URL asofaso-site.touresoumailou19.workers.dev.
+workers_dev = true
+
 [[routes]]
 pattern = "asofaso.fr"
 custom_domain = true
