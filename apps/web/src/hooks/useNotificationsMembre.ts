@@ -5,6 +5,7 @@ export interface AnnonceMembre {
   id: number;
   titre: string;
   message: string;
+  pieceJointeNomFichier: string | null;
   lu: boolean;
   creeLe: string;
 }

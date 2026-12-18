@@ -25,6 +25,46 @@ const emailSender = new ConsoleEmailSender();
 annoncesRouter.use("*", exigerRole("Administrateur", "Tresorier", "Secretaire"));
 const exigerEcriture = exigerRole("Administrateur", "Secretaire");
 
+function assainirNomFichier(nom: string): string {
+  const base = nom.replace(/[^a-zA-Z0-9.-]/g, "_");
+  return base.slice(-100) || "document";
+}
+
+const TYPES_MIME_PAR_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+function devinerTypeMime(nomFichier: string): string {
+  const extension = nomFichier.split(".").pop()?.toLowerCase() ?? "";
+  return TYPES_MIME_PAR_EXTENSION[extension] ?? "application/octet-stream";
+}
+
+const TAILLE_MAX_PIECE_JOINTE_OCTETS = 15 * 1024 * 1024; // 15 Mo : large pour un PDF/courrier, reste raisonnable.
+
+// Upload de la pièce jointe d'une annonce (facultative) : renvoie les
+// métadonnées à transmettre telles quelles au POST "/" qui crée l'annonce.
+annoncesRouter.post("/piece-jointe", exigerEcriture, async (c) => {
+  const body = await c.req.parseBody();
+  const fichier = body.fichier;
+  if (!(fichier instanceof File) || fichier.size === 0) return c.json({ erreur: "Fichier requis." }, 400);
+  if (fichier.size > TAILLE_MAX_PIECE_JOINTE_OCTETS) {
+    return c.json({ erreur: `Fichier trop lourd (max ${TAILLE_MAX_PIECE_JOINTE_OCTETS / (1024 * 1024)} Mo).` }, 400);
+  }
+
+  const chemin = `annonces/${Date.now()}-${assainirNomFichier(fichier.name)}`;
+  const typeMime = fichier.type || devinerTypeMime(fichier.name);
+  await c.env.DOCUMENTS.put(chemin, await fichier.arrayBuffer(), { httpMetadata: { contentType: typeMime } });
+
+  return c.json({ chemin, nomFichier: fichier.name, typeMime, tailleOctets: fichier.size }, 201);
+});
+
 type Filtre = { type: "Tous" | "Formule" | "Pays" | "NiveauPaiement" | "Manuel"; valeur?: string; numeros?: number[] };
 
 interface Candidat {
@@ -121,6 +161,7 @@ annoncesRouter.get("/", async (c) => {
       filtreResume: annoncesTable.filtreResume,
       nbDestinataires: annoncesTable.nbDestinataires,
       nbExclus: annoncesTable.nbExclus,
+      pieceJointeNomFichier: annoncesTable.pieceJointeNomFichier,
       creeLe: annoncesTable.creeLe,
       creeParNom: utilisateursTable.nom,
     })
@@ -146,6 +187,8 @@ annoncesRouter.get("/:id", async (c) => {
         filtreResume: annoncesTable.filtreResume,
         nbDestinataires: annoncesTable.nbDestinataires,
         nbExclus: annoncesTable.nbExclus,
+        pieceJointeNomFichier: annoncesTable.pieceJointeNomFichier,
+        pieceJointeTailleOctets: annoncesTable.pieceJointeTailleOctets,
         creeLe: annoncesTable.creeLe,
         creeParNom: utilisateursTable.nom,
       })
@@ -177,7 +220,17 @@ annoncesRouter.get("/:id", async (c) => {
 annoncesRouter.post("/", exigerEcriture, async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const body = await c.req
-    .json<{ titre?: string; message?: string; canalEmail?: boolean; canalApp?: boolean; filtre?: Filtre }>()
+    .json<{
+      titre?: string;
+      message?: string;
+      canalEmail?: boolean;
+      canalApp?: boolean;
+      filtre?: Filtre;
+      pieceJointeCheminR2?: string;
+      pieceJointeNomFichier?: string;
+      pieceJointeTypeMime?: string;
+      pieceJointeTailleOctets?: number;
+    }>()
     .catch(() => ({}) as Record<string, never>);
 
   const titre = (body.titre ?? "").trim();
@@ -203,6 +256,10 @@ annoncesRouter.post("/", exigerEcriture, async (c) => {
       filtreResume: resume,
       nbDestinataires: candidats.length,
       nbExclus: 0,
+      pieceJointeCheminR2: body.pieceJointeCheminR2 ?? null,
+      pieceJointeNomFichier: body.pieceJointeNomFichier ?? null,
+      pieceJointeTypeMime: body.pieceJointeTypeMime ?? null,
+      pieceJointeTailleOctets: body.pieceJointeTailleOctets ?? null,
       creePar: utilisateur.id,
       creeLe: maintenant,
     })
@@ -241,6 +298,30 @@ annoncesRouter.post("/", exigerEcriture, async (c) => {
   });
 
   return c.json({ ok: true, id: annonceId, nbDestinataires: candidats.length, nbExclus, nbEnvoyesEmail, nbEnvoyesApp }, 201);
+});
+
+// Aperçu/téléchargement par le personnel de la pièce jointe déjà envoyée (pour
+// vérifier ce qui a été transmis) ; le téléchargement par l'adhérent passe par
+// sa propre route, `membre.get("/annonces/:id/piece-jointe")`.
+annoncesRouter.get("/:id/piece-jointe", async (c) => {
+  const id = Number(c.req.param("id"));
+  const db = createDb(c.env.DB);
+  const annonce = (await db.select().from(annoncesTable).where(eq(annoncesTable.id, id)).limit(1))[0];
+  if (!annonce || !annonce.pieceJointeCheminR2) return c.json({ erreur: "Pièce jointe introuvable." }, 404);
+
+  const objet = await c.env.DOCUMENTS.get(annonce.pieceJointeCheminR2);
+  if (!objet) return c.json({ erreur: "Fichier introuvable dans le stockage." }, 404);
+
+  const nomFichier = annonce.pieceJointeNomFichier ?? "document";
+  const typeMime = annonce.pieceJointeTypeMime || objet.httpMetadata?.contentType || devinerTypeMime(nomFichier);
+  const disposition = c.req.query("telecharger") ? "attachment" : "inline";
+
+  return new Response(objet.body as unknown as BodyInit, {
+    headers: {
+      "Content-Type": typeMime,
+      "Content-Disposition": `${disposition}; filename="${nomFichier.replace(/"/g, "")}"`,
+    },
+  });
 });
 
 export default annoncesRouter;

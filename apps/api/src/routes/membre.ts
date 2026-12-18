@@ -672,6 +672,7 @@ membre.get("/annonces", async (c) => {
       id: annoncesDestinataires.id,
       titre: annoncesTable.titre,
       message: annoncesTable.message,
+      pieceJointeNomFichier: annoncesTable.pieceJointeNomFichier,
       lu: annoncesDestinataires.lu,
       creeLe: annoncesDestinataires.creeLe,
     })
@@ -708,6 +709,34 @@ membre.post("/annonces/tout-lu", async (c) => {
     .where(and(eq(annoncesDestinataires.compteNumero, session.compteNumero), eq(annoncesDestinataires.canal, "DansApp")));
 
   return c.json({ ok: true });
+});
+
+// Téléchargement de la pièce jointe d'une annonce qui lui a été adressée.
+// `:id` est l'id de la ligne `annoncesDestinataires` (même id que `/lu`
+// ci-dessus) : un adhérent ne peut jamais récupérer la pièce jointe d'un
+// envoi destiné à un autre compte, même en devinant l'id.
+membre.get("/annonces/:id/piece-jointe", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const id = Number(c.req.param("id"));
+  const db = createDb(c.env.DB);
+  const destinataire = (await db.select().from(annoncesDestinataires).where(eq(annoncesDestinataires.id, id)).limit(1))[0];
+  if (!destinataire || destinataire.compteNumero !== session.compteNumero) return c.json({ erreur: "Introuvable." }, 404);
+
+  const annonce = (await db.select().from(annoncesTable).where(eq(annoncesTable.id, destinataire.annonceId)).limit(1))[0];
+  if (!annonce || !annonce.pieceJointeCheminR2) return c.json({ erreur: "Pièce jointe introuvable." }, 404);
+
+  const objet = await c.env.DOCUMENTS.get(annonce.pieceJointeCheminR2);
+  if (!objet) return c.json({ erreur: "Fichier introuvable dans le stockage." }, 404);
+
+  const nomFichier = (annonce.pieceJointeNomFichier ?? "document").replace(/"/g, "");
+  const typeMime = annonce.pieceJointeTypeMime || objet.httpMetadata?.contentType || "application/octet-stream";
+  const disposition = c.req.query("telecharger") ? "attachment" : "inline";
+
+  return new Response(objet.body as unknown as BodyInit, {
+    headers: { "Content-Type": typeMime, "Content-Disposition": `${disposition}; filename="${nomFichier}"` },
+  });
 });
 
 export default membre;

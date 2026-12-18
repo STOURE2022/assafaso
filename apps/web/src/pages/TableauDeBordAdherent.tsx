@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { NotificationBellAdherent } from "../components/NotificationBellAdherent";
+import { useNotificationsMembre } from "../hooks/useNotificationsMembre";
 import { api, ApiError } from "../lib/api";
 import { urlLogo, useLogoSite } from "../hooks/useLogoSite";
 
@@ -134,6 +136,7 @@ function construireGrille(donnees: DonneesAdherent, annee: number) {
 
 export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => void }) {
   const logoCheminR2 = useLogoSite();
+  const { nonLues: messagesNonLus } = useNotificationsMembre(true);
   const [donnees, setDonnees] = useState<DonneesAdherent | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [annee, setAnnee] = useState(new Date().getFullYear());
@@ -773,6 +776,22 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
             </div>
           )}
         </div>
+
+        <Link
+          to="/espace-adherent/messages"
+          className="flex items-center justify-between gap-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-4 no-underline text-inherit hover:bg-[var(--color-surface-2)] transition-colors"
+        >
+          <span className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-[var(--color-surface-2)] flex items-center justify-center text-base flex-none">🔔</span>
+            <span>
+              <span className="block font-extrabold text-sm">Messages</span>
+              <span className="block text-xs text-[var(--color-text-muted)]">
+                {messagesNonLus > 0 ? `${messagesNonLus} non lu${messagesNonLus > 1 ? "s" : ""}` : "Tout est lu"}
+              </span>
+            </span>
+          </span>
+          <span className="text-[var(--color-primary)] font-extrabold">→</span>
+        </Link>
 
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
           <div className="flex justify-between items-center mb-1 flex-wrap gap-2">

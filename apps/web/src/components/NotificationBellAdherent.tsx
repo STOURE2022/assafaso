@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useNotificationsMembre } from "../hooks/useNotificationsMembre";
 
 function temps(iso: string): string {
@@ -52,22 +53,45 @@ export function NotificationBellAdherent() {
             <div className="max-h-[420px] overflow-y-auto">
               {items.length === 0 && <div className="p-6 text-center text-sm text-[var(--color-text-muted)]">Aucune annonce.</div>}
               {items.map((n) => (
-                <button
+                <div
                   key={n.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     if (!n.lu) marquerLu(n.id);
                   }}
-                  className="w-full flex gap-2.5 items-start px-4 py-3 border-b border-[var(--color-border)] bg-transparent border-x-0 border-t-0 text-left cursor-pointer"
+                  onKeyDown={(e) => {
+                    if ((e.key === "Enter" || e.key === " ") && !n.lu) marquerLu(n.id);
+                  }}
+                  className="w-full flex gap-2.5 items-start px-4 py-3 border-b border-[var(--color-border)] bg-transparent text-left cursor-pointer"
                 >
                   <span className="flex-none w-2 h-2 rounded-full mt-1.5" style={{ background: n.lu ? "transparent" : "var(--color-primary)" }} />
                   <span className="flex-1 min-w-0">
                     <span className={`block text-[13px] leading-snug ${n.lu ? "text-[var(--color-text-muted)]" : "font-bold"}`}>{n.titre}</span>
                     <span className="block text-xs text-[var(--color-text-muted)] mt-0.5 whitespace-pre-line">{n.message}</span>
+                    {n.pieceJointeNomFichier && (
+                      <a
+                        href={`/api/membre/annonces/${n.id}/piece-jointe`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 mt-1 text-xs font-bold text-[var(--color-primary)] no-underline"
+                      >
+                        ⭳ {n.pieceJointeNomFichier}
+                      </a>
+                    )}
                     <span className="block text-[11px] text-[var(--color-text-muted)] mt-0.5">{temps(n.creeLe)}</span>
                   </span>
-                </button>
+                </div>
               ))}
             </div>
+            <Link
+              to="/espace-adherent/messages"
+              onClick={() => setOuvert(false)}
+              className="block text-center text-xs font-bold text-[var(--color-primary)] no-underline px-4 py-2.5 border-t border-[var(--color-border)]"
+            >
+              Voir tous les messages →
+            </Link>
           </div>
         </>
       )}

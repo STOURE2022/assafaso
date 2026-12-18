@@ -290,6 +290,13 @@
       "breakpoints": true
     },
     {
+      "idx": 41,
+      "version": "6",
+      "when": 1797605013374,
+      "tag": "0041_supreme_beast",
+      "breakpoints": true
+    },
+    {
       "idx": 42,
       "version": "6",
       "when": 1797609481976,

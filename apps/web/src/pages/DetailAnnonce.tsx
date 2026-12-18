@@ -12,8 +12,14 @@ interface Annonce {
   filtreResume: string | null;
   nbDestinataires: number;
   nbExclus: number;
+  pieceJointeNomFichier: string | null;
+  pieceJointeTailleOctets: number | null;
   creeLe: string;
   creeParNom: string | null;
+}
+
+function formaterTaille(octets: number): string {
+  return octets < 1024 * 1024 ? `${Math.round(octets / 1024)} Ko` : `${(octets / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
 interface Destinataire {
@@ -62,6 +68,19 @@ export function DetailAnnonce() {
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5">
         <div className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">Message</div>
         <p className="m-0 text-sm whitespace-pre-line">{annonce.message}</p>
+        {annonce.pieceJointeNomFichier && (
+          <a
+            href={`/api/annonces/${annonce.id}/piece-jointe`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 mt-3 text-sm font-bold text-[var(--color-primary)] no-underline bg-[var(--color-surface-2)] rounded-lg px-3 py-2 w-fit"
+          >
+            📎 {annonce.pieceJointeNomFichier}
+            {annonce.pieceJointeTailleOctets != null && (
+              <span className="text-[var(--color-text-muted)] font-normal">({formaterTaille(annonce.pieceJointeTailleOctets)})</span>
+            )}
+          </a>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">

@@ -5,6 +5,26 @@ import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
 import type { Utilisateur } from "../hooks/useSession";
 
+interface PieceJointeEnvoyee {
+  chemin: string;
+  nomFichier: string;
+  typeMime: string;
+  tailleOctets: number;
+}
+
+async function uploaderPieceJointe(fichier: File): Promise<PieceJointeEnvoyee> {
+  const corps = new FormData();
+  corps.set("fichier", fichier);
+  const reponse = await fetch("/api/annonces/piece-jointe", { method: "POST", credentials: "include", body: corps });
+  const retour = await reponse.json().catch(() => ({}));
+  if (!reponse.ok) throw new ApiError(reponse.status, typeof retour.erreur === "string" ? retour.erreur : "Erreur d'envoi du fichier.");
+  return retour as PieceJointeEnvoyee;
+}
+
+function formaterTaille(octets: number): string {
+  return octets < 1024 * 1024 ? `${Math.round(octets / 1024)} Ko` : `${(octets / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
 type TypeFiltre = "Tous" | "Formule" | "Pays" | "NiveauPaiement" | "Manuel";
 
 interface Suggestion {
@@ -28,6 +48,7 @@ interface LigneAnnonce {
   filtreResume: string | null;
   nbDestinataires: number;
   nbExclus: number;
+  pieceJointeNomFichier: string | null;
   creeLe: string;
   creeParNom: string | null;
 }
@@ -39,6 +60,7 @@ export function MessagesGroupes({ utilisateur }: { utilisateur: Utilisateur }) {
   const [message, setMessage] = useState("");
   const [canalEmail, setCanalEmail] = useState(true);
   const [canalApp, setCanalApp] = useState(true);
+  const [pieceJointe, setPieceJointe] = useState<File | null>(null);
   const [typeFiltre, setTypeFiltre] = useState<TypeFiltre>("Tous");
   const [formule, setFormule] = useState<"Famille" | "Individuel">("Famille");
   const [pays, setPays] = useState("");
@@ -106,9 +128,19 @@ export function MessagesGroupes({ utilisateur }: { utilisateur: Utilisateur }) {
     setEnvoiEnCours(true);
     setErreur(null);
     try {
+      const piece = pieceJointe ? await uploaderPieceJointe(pieceJointe) : null;
       const reponse = await api<{ nbDestinataires: number; nbExclus: number; nbEnvoyesEmail: number; nbEnvoyesApp: number }>("/annonces", {
         method: "POST",
-        body: JSON.stringify({ titre, message, canalEmail, canalApp, filtre: construireFiltre() }),
+        body: JSON.stringify({
+          titre,
+          message,
+          canalEmail,
+          canalApp,
+          filtre: construireFiltre(),
+          ...(piece
+            ? { pieceJointeCheminR2: piece.chemin, pieceJointeNomFichier: piece.nomFichier, pieceJointeTypeMime: piece.typeMime, pieceJointeTailleOctets: piece.tailleOctets }
+            : {}),
+        }),
       });
       const segments: string[] = [];
       if (canalEmail) segments.push(`${reponse.nbEnvoyesEmail} e-mail(s) envoyé(s)${reponse.nbExclus > 0 ? `, ${reponse.nbExclus} exclu(s)` : ""}`);
@@ -116,6 +148,7 @@ export function MessagesGroupes({ utilisateur }: { utilisateur: Utilisateur }) {
       setResultat(`Message envoyé à ${reponse.nbDestinataires} compte(s) — ${segments.join(" · ")}.`);
       setTitre("");
       setMessage("");
+      setPieceJointe(null);
       setApercu(null);
       setSelectionManuelle([]);
       setConfirmationOuverte(false);
@@ -178,6 +211,27 @@ export function MessagesGroupes({ utilisateur }: { utilisateur: Utilisateur }) {
               className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y"
             />
           </label>
+
+          <div>
+            <div className="text-sm font-semibold mb-2">Pièce jointe (facultatif)</div>
+            {pieceJointe ? (
+              <div className="flex items-center gap-2.5 bg-[var(--color-surface-2)] rounded-lg px-3 py-2 text-sm w-fit">
+                <span>📎 {pieceJointe.name}</span>
+                <span className="text-[var(--color-text-muted)]">({formaterTaille(pieceJointe.size)})</span>
+                <button
+                  onClick={() => setPieceJointe(null)}
+                  className="bg-transparent border-none cursor-pointer text-[var(--color-text-muted)] font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <label className="text-sm font-bold text-[var(--color-primary)] cursor-pointer">
+                + Joindre un fichier
+                <input type="file" className="hidden" onChange={(e) => setPieceJointe(e.target.files?.[0] ?? null)} />
+              </label>
+            )}
+          </div>
 
           <div>
             <div className="text-sm font-semibold mb-2">Canaux</div>
@@ -356,6 +410,7 @@ export function MessagesGroupes({ utilisateur }: { utilisateur: Utilisateur }) {
               <th className="py-2 px-3 border-b border-[var(--color-border)]">Audience</th>
               <th className="py-2 px-3 border-b border-[var(--color-border)]">Canaux</th>
               <th className="py-2 px-3 border-b border-[var(--color-border)]">Destinataires</th>
+              <th className="py-2 px-3 border-b border-[var(--color-border)]">Pièce jointe</th>
               <th className="py-2 px-3 border-b border-[var(--color-border)]"></th>
             </tr>
           </thead>
@@ -376,6 +431,13 @@ export function MessagesGroupes({ utilisateur }: { utilisateur: Utilisateur }) {
                 <td className="py-2 px-3 border-b border-[var(--color-border)]">
                   {a.nbDestinataires}
                   {a.nbExclus > 0 && <span className="text-[var(--color-text-muted)]"> ({a.nbExclus} exclu(s))</span>}
+                </td>
+                <td className="py-2 px-3 border-b border-[var(--color-border)]">
+                  {a.pieceJointeNomFichier && (
+                    <a href={`/api/annonces/${a.id}/piece-jointe`} target="_blank" rel="noopener noreferrer" className="font-bold text-[var(--color-primary)] no-underline">
+                      📎 {a.pieceJointeNomFichier}
+                    </a>
+                  )}
                 </td>
                 <td className="py-2 px-3 border-b border-[var(--color-border)] text-right">
                   <Link to={`/messages-groupes/${a.id}`} className="font-bold text-[var(--color-primary)] text-xs no-underline">

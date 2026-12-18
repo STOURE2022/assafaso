@@ -27,6 +27,7 @@ import { useSessionMembre } from "./hooks/useSessionMembre";
 import { ConnexionAdherent } from "./pages/ConnexionAdherent";
 import { CreerAccesAdherent } from "./pages/CreerAccesAdherent";
 import { TableauDeBordAdherent } from "./pages/TableauDeBordAdherent";
+import { MessagesAdherent } from "./pages/MessagesAdherent";
 import { ComptesAdherents } from "./pages/ComptesAdherents";
 import { DossiersDeces } from "./pages/DossiersDeces";
 import { DetailDossierDeces } from "./pages/DetailDossierDeces";
@@ -78,6 +79,12 @@ export function App() {
           ) : (
             <Navigate to="/espace-adherent/connexion" replace />
           )
+        }
+      />
+      <Route
+        path="/espace-adherent/messages"
+        element={
+          compteMembre ? <MessagesAdherent onDeconnexion={deconnexionMembre} /> : <Navigate to="/espace-adherent/connexion" replace />
         }
       />
 

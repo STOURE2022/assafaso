@@ -771,6 +771,13 @@ export const annonces = sqliteTable(
     filtreResume: text("filtre_resume"),
     nbDestinataires: integer("nb_destinataires").notNull().default(0),
     nbExclus: integer("nb_exclus").notNull().default(0),
+    // Pièce jointe facultative (section 5.3) : un seul fichier par annonce,
+    // stocké dans le bucket R2 "DOCUMENTS" (même bucket que les documents
+    // déposés par les adhérents, cf. demandesPersonnes).
+    pieceJointeCheminR2: text("piece_jointe_chemin_r2"),
+    pieceJointeNomFichier: text("piece_jointe_nom_fichier"),
+    pieceJointeTypeMime: text("piece_jointe_type_mime"),
+    pieceJointeTailleOctets: integer("piece_jointe_taille_octets"),
     creePar: integer("cree_par").references(() => utilisateurs.id),
     creeLe: text("cree_le").notNull(),
   },
