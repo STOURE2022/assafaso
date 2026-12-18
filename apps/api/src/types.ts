@@ -8,7 +8,6 @@ export interface Env {
   MEDIAS_SITE: R2Bucket;
   ASSETS: Fetcher;
   AI: Ai;
-  AUTH_CODE_DESACTIVE?: string;
 }
 
 export interface UtilisateurSession {

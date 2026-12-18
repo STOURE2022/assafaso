@@ -1,0 +1,1 @@
+ALTER TABLE `parametres_association` ADD `connexion_totp_actif` integer DEFAULT false NOT NULL;

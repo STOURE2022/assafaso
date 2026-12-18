@@ -267,6 +267,20 @@
       "when": 1797525050401,
       "tag": "0037_fancy_killmonger",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1797537420732,
+      "tag": "0038_minor_shinko_yamashiro",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1797583205458,
+      "tag": "0039_stale_lyja",
+      "breakpoints": true
     }
   ]
 }

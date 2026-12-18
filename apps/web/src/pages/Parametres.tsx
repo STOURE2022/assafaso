@@ -33,6 +33,7 @@ interface ParametresAssociation {
   recusAnnuelsActif: boolean;
   recusAnnuelsMois: number;
   recusAnnuelsJour: number;
+  connexionTotpActif: boolean;
 }
 
 function euros(centimes: number): string {
@@ -431,6 +432,35 @@ export function Parametres() {
               </label>
             </div>
           </div>
+        )}
+      </section>
+
+      <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 flex flex-col gap-4">
+        <h2 className="text-base font-extrabold m-0">Connexion de l'équipe</h2>
+        <p className="text-sm text-[var(--color-text-muted)] m-0 max-w-lg">
+          Code d'authenticator (Google/Microsoft Authenticator) exigé à la connexion, en plus de l'e-mail.
+        </p>
+        {!(edition ? brouillon?.connexionTotpActif : donnees.connexionTotpActif) && (
+          <div className="bg-[var(--color-danger-bg)] border border-[var(--color-danger)] text-[var(--color-danger)] rounded-xl px-4 py-3.5 text-sm font-semibold">
+            ⚠ Désactivé : la connexion ne demande que l'e-mail, sans aucune vérification. N'importe qui connaissant
+            l'adresse e-mail d'un membre du personnel actif peut se connecter à sa place.
+          </div>
+        )}
+        {!edition ? (
+          <dl className="grid grid-cols-[220px_1fr] gap-y-2.5 gap-x-4 text-sm">
+            <dt className="text-[var(--color-text-muted)]">Code authenticator obligatoire</dt>
+            <dd className="font-semibold m-0">{donnees.connexionTotpActif ? "Activé" : "Désactivé"}</dd>
+          </dl>
+        ) : (
+          <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={brouillon?.connexionTotpActif ?? false}
+              onChange={(e) => setBrouillon((b) => (b ? { ...b, connexionTotpActif: e.target.checked } : b))}
+              className="w-4 h-4"
+            />
+            Exiger le code authenticator à la connexion
+          </label>
         )}
       </section>
 

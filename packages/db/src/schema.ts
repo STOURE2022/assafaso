@@ -15,6 +15,14 @@ export const utilisateurs = sqliteTable(
       enum: ["Administrateur", "Tresorier", "Secretaire", "Comptable", "LectureSeule", "admin_web"],
     }).notNull(),
     actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    // Authentification par authenticator (TOTP, type Google/Microsoft
+    // Authenticator) : `totpSecret` est généré dès la première tentative de
+    // connexion (QR code affiché) mais `totpActif` ne passe à true qu'une fois
+    // le premier code confirmé — avant ça, le compte reste en configuration.
+    totpSecret: text("totp_secret"),
+    totpActif: integer("totp_actif", { mode: "boolean" }).notNull().default(false),
+    tentativesConnexion: integer("tentatives_connexion").notNull().default(0),
+    verrouConnexionJusqua: text("verrou_connexion_jusqua"),
     creeLe: text("cree_le").notNull(),
   },
   (t) => [unique("uq_utilisateurs_email").on(t.email)]
@@ -31,20 +39,6 @@ export const sessions = sqliteTable(
     creeLe: text("cree_le").notNull(),
   },
   (t) => [index("idx_sessions_utilisateur").on(t.utilisateurId)]
-);
-
-export const codesConnexion = sqliteTable(
-  "codes_connexion",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    email: text("email").notNull(),
-    codeHache: text("code_hache").notNull(),
-    expireLe: text("expire_le").notNull(),
-    utilise: integer("utilise", { mode: "boolean" }).notNull().default(false),
-    tentatives: integer("tentatives").notNull().default(0),
-    creeLe: text("cree_le").notNull(),
-  },
-  (t) => [index("idx_codes_connexion_email").on(t.email)]
 );
 
 export const parametresAssociation = sqliteTable("parametres_association", {
@@ -99,6 +93,13 @@ export const parametresAssociation = sqliteTable("parametres_association", {
   recusAnnuelsMois: integer("recus_annuels_mois").notNull().default(12),
   recusAnnuelsJour: integer("recus_annuels_jour").notNull().default(5),
   derniereAnneeRecusAnnuelsGeneres: integer("derniere_annee_recus_annuels_generes"),
+  // Connexion du personnel par authenticator (TOTP) — interrupteur global pour
+  // pouvoir désactiver temporairement l'exigence du code sans toucher au code
+  // ni perdre la configuration déjà faite par chacun (totpSecret/totpActif
+  // restent intacts : une réactivation retombe directement sur l'écran code,
+  // jamais sur un nouveau QR). Désactivé = connexion sur le seul e-mail, sans
+  // aucune vérification tant qu'aucun vrai envoi d'e-mail n'est branché.
+  connexionTotpActif: integer("connexion_totp_actif", { mode: "boolean" }).notNull().default(false),
   modifieLe: text("modifie_le").notNull(),
   modifiePar: integer("modifie_par").references(() => utilisateurs.id),
 });

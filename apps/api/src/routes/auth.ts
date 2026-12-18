@@ -1,16 +1,18 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { codesConnexion, createDb, sessions, utilisateurs } from "@asofaso/db";
-import { and, desc, eq, gt } from "drizzle-orm";
-import { genererCode6, genererJeton, sha256Hex } from "../lib/crypto";
-import { ConsoleEmailSender } from "../lib/email";
+import { createDb, parametresAssociation, sessions, utilisateurs } from "@asofaso/db";
+import { eq } from "drizzle-orm";
+import { genererJeton } from "../lib/crypto";
+import { genererSecretTotp, urlProvisionnementTotp, verifierCodeTotp } from "../lib/totp";
 import { consignerAudit } from "../lib/audit";
 import { SESSION_COOKIE } from "../middleware/session";
 import type { Env, Variables } from "../types";
 
-const emailSender = new ConsoleEmailSender();
 const auth = new Hono<{ Bindings: Env; Variables: Variables }>();
+
+const DUREE_VERROU_MS = 15 * 60 * 1000;
+const TENTATIVES_MAX = 5;
 
 async function ouvrirSession(
   c: Context<{ Bindings: Env; Variables: Variables }>,
@@ -35,20 +37,31 @@ async function ouvrirSession(
   await consignerAudit(c.env.DB, { utilisateurId: utilisateur.id, action: "connexion.reussie" });
 }
 
-auth.post("/demander-code", async (c) => {
+/**
+ * Étape 1/2 : si le compte n'a pas encore d'authenticator configuré, génère
+ * (ou réutilise) un secret TOTP en attente et renvoie de quoi afficher un QR
+ * code ; sinon ne renvoie rien de plus qu'une confirmation — rien à "envoyer",
+ * le code est généré par l'appli du personnel (Google/Microsoft Authenticator),
+ * jamais par e-mail.
+ */
+auth.post("/demarrer-connexion", async (c) => {
   const body = await c.req.json<{ email?: string }>().catch(() => ({}) as { email?: string });
   const email = (body.email ?? "").trim().toLowerCase();
   if (!email.includes("@")) return c.json({ erreur: "Adresse e-mail invalide." }, 400);
 
   const db = createDb(c.env.DB);
   const utilisateur = (await db.select().from(utilisateurs).where(eq(utilisateurs.email, email)).limit(1))[0];
+  if (!utilisateur || !utilisateur.actif) return c.json({ erreur: "Compte introuvable ou inactif." }, 404);
 
-  // Réponse générique systématique : ne révèle jamais si l'e-mail existe (anti-énumération).
-  if (!utilisateur || !utilisateur.actif) return c.json({ ok: true });
+  if (utilisateur.verrouConnexionJusqua && utilisateur.verrouConnexionJusqua > new Date().toISOString()) {
+    return c.json({ erreur: "Trop de tentatives. Réessayez plus tard ou contactez un administrateur." }, 429);
+  }
 
-  // Mode développement (section 9) : connexion directe sans code, à la demande
-  // explicite de l'utilisateur. À remettre à "false" avant tout accès réel.
-  if (c.env.AUTH_CODE_DESACTIVE === "true") {
+  // Interrupteur global (Paramètres) : désactivé, on se passe du code — connexion
+  // directe sur le seul e-mail, sans toucher à `totpActif`/`totpSecret` pour que
+  // la réactivation retombe directement sur l'écran code, jamais un nouveau QR.
+  const assoc = (await db.select().from(parametresAssociation).where(eq(parametresAssociation.id, 1)).limit(1))[0];
+  if (!assoc?.connexionTotpActif) {
     await ouvrirSession(c, utilisateur);
     return c.json({
       ok: true,
@@ -57,64 +70,65 @@ auth.post("/demander-code", async (c) => {
     });
   }
 
-  const il_y_a_15_min = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-  const recents = await db
-    .select()
-    .from(codesConnexion)
-    .where(and(eq(codesConnexion.email, email), gt(codesConnexion.creeLe, il_y_a_15_min)));
-  if (recents.length >= 5) return c.json({ ok: true });
+  if (utilisateur.totpActif) {
+    return c.json({ ok: true, inscription: false });
+  }
 
-  const code = genererCode6();
-  const codeHache = await sha256Hex(code);
-  const maintenant = new Date();
-  await db.insert(codesConnexion).values({
-    email,
-    codeHache,
-    expireLe: new Date(maintenant.getTime() + 10 * 60 * 1000).toISOString(),
-    creeLe: maintenant.toISOString(),
+  // Compte jamais configuré, ou configuration jamais terminée : on (re)génère
+  // un secret tant que `totpActif` n'est pas passé à true par /connexion.
+  const secret = genererSecretTotp();
+  await db.update(utilisateurs).set({ totpSecret: secret }).where(eq(utilisateurs.id, utilisateur.id));
+
+  return c.json({
+    ok: true,
+    inscription: true,
+    secret,
+    otpauthUrl: urlProvisionnementTotp(email, secret),
   });
-  await emailSender.envoyerCodeConnexion(email, code);
-
-  return c.json({ ok: true });
 });
 
-auth.post("/verifier-code", async (c) => {
+/**
+ * Étape 2/2 : vérifie le code à 6 chiffres généré par l'authenticator. Sur un
+ * compte en cours de configuration, un code valide confirme aussi
+ * l'inscription (`totpActif` passe à true) — pas d'étape de confirmation
+ * séparée, cohérent avec "scanner puis entrer le premier code".
+ */
+auth.post("/connexion", async (c) => {
   const body = await c.req.json<{ email?: string; code?: string }>().catch(() => ({}) as { email?: string; code?: string });
   const email = (body.email ?? "").trim().toLowerCase();
   const code = (body.code ?? "").trim();
-  if (!email || !code) return c.json({ erreur: "E-mail et code requis." }, 400);
+  const erreurGenerique = { erreur: "Code invalide." } as const;
+  if (!email || !code) return c.json(erreurGenerique, 401);
 
   const db = createDb(c.env.DB);
   const utilisateur = (await db.select().from(utilisateurs).where(eq(utilisateurs.email, email)).limit(1))[0];
-  if (!utilisateur || !utilisateur.actif) return c.json({ erreur: "Code invalide ou expiré." }, 401);
-
-  const demande = (
-    await db
-      .select()
-      .from(codesConnexion)
-      .where(and(eq(codesConnexion.email, email), eq(codesConnexion.utilise, false)))
-      .orderBy(desc(codesConnexion.creeLe))
-      .limit(1)
-  )[0];
+  if (!utilisateur || !utilisateur.actif || !utilisateur.totpSecret) return c.json(erreurGenerique, 401);
 
   const maintenant = new Date();
-  if (!demande || demande.expireLe < maintenant.toISOString()) {
-    return c.json({ erreur: "Code invalide ou expiré." }, 401);
-  }
-  if (demande.tentatives >= 5) {
-    return c.json({ erreur: "Trop de tentatives. Demandez un nouveau code." }, 429);
+  if (utilisateur.verrouConnexionJusqua && utilisateur.verrouConnexionJusqua > maintenant.toISOString()) {
+    return c.json({ erreur: "Trop de tentatives. Réessayez plus tard ou contactez un administrateur." }, 429);
   }
 
-  const codeHache = await sha256Hex(code);
-  if (codeHache !== demande.codeHache) {
+  const valide = await verifierCodeTotp(utilisateur.totpSecret, code);
+  if (!valide) {
+    const tentatives = utilisateur.tentativesConnexion + 1;
+    const verrou = tentatives >= TENTATIVES_MAX ? new Date(maintenant.getTime() + DUREE_VERROU_MS).toISOString() : null;
     await db
-      .update(codesConnexion)
-      .set({ tentatives: demande.tentatives + 1 })
-      .where(eq(codesConnexion.id, demande.id));
-    return c.json({ erreur: "Code invalide ou expiré." }, 401);
+      .update(utilisateurs)
+      .set({ tentativesConnexion: verrou ? 0 : tentatives, verrouConnexionJusqua: verrou })
+      .where(eq(utilisateurs.id, utilisateur.id));
+    return c.json(erreurGenerique, 401);
   }
 
-  await db.update(codesConnexion).set({ utilise: true }).where(eq(codesConnexion.id, demande.id));
+  const maj: { tentativesConnexion: number; verrouConnexionJusqua: null; totpActif?: true } = {
+    tentativesConnexion: 0,
+    verrouConnexionJusqua: null,
+  };
+  if (!utilisateur.totpActif) {
+    maj.totpActif = true;
+    await consignerAudit(c.env.DB, { utilisateurId: utilisateur.id, action: "utilisateur.activer_totp" });
+  }
+  await db.update(utilisateurs).set(maj).where(eq(utilisateurs.id, utilisateur.id));
 
   await ouvrirSession(c, utilisateur);
 

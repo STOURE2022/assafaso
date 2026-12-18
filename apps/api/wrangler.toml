@@ -5,12 +5,6 @@ compatibility_date = "2026-12-04"
 [dev]
 port = 8787
 
-# TEMPORAIRE (phase de test interne, aucun vrai fournisseur d'e-mail branché) :
-# connexion en un clic sans code, comme en local. À repasser à "false" avant
-# tout accès par de vraies personnes extérieures à l'équipe de test.
-[vars]
-AUTH_CODE_DESACTIVE = "true"
-
 # Sert apps/web (build Vite) : fichiers statiques depuis web/dist, routes
 # inconnues renvoyées au Worker (voir le catch-all dans src/index.ts) pour que
 # React Router gère le routage côté client.

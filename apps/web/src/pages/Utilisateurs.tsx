@@ -13,6 +13,7 @@ interface LigneUtilisateur {
   nom: string;
   role: Role;
   actif: boolean;
+  totpActif: boolean;
 }
 
 export function Utilisateurs({ utilisateur }: { utilisateur: Utilisateur }) {
@@ -67,6 +68,17 @@ export function Utilisateurs({ utilisateur }: { utilisateur: Utilisateur }) {
       setResultats((prev) => prev && prev.map((r) => (r.id === u.id ? maj : r)));
     } catch (e) {
       setErreur(e instanceof ApiError ? e.message : "Erreur lors de la modification.");
+    }
+  }
+
+  async function reinitialiserTotp(u: LigneUtilisateur) {
+    if (!confirm(`Réinitialiser l'authenticator de ${u.nom} ? Un nouveau QR code lui sera demandé à sa prochaine connexion.`)) return;
+    setErreur(null);
+    try {
+      const maj = await api<LigneUtilisateur>(`/utilisateurs/${u.id}/reinitialiser-totp`, { method: "POST" });
+      setResultats((prev) => prev && prev.map((r) => (r.id === u.id ? maj : r)));
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur lors de la réinitialisation.");
     }
   }
 
@@ -130,6 +142,7 @@ export function Utilisateurs({ utilisateur }: { utilisateur: Utilisateur }) {
               <th className="py-2.5 px-3 border-b border-[var(--color-border)]">E-mail</th>
               <th className="py-2.5 px-3 border-b border-[var(--color-border)]">Rôle</th>
               <th className="py-2.5 px-3 border-b border-[var(--color-border)]">Statut</th>
+              <th className="py-2.5 px-3 border-b border-[var(--color-border)]">Authenticator</th>
               <th className="py-2.5 px-3 border-b border-[var(--color-border)]"></th>
             </tr>
           </thead>
@@ -158,7 +171,18 @@ export function Utilisateurs({ utilisateur }: { utilisateur: Utilisateur }) {
                   <td className="py-2.5 px-3 border-b border-[var(--color-border)]">
                     <Badge statut={u.actif ? "succes" : "neutre"}>{u.actif ? "Actif" : "Désactivé"}</Badge>
                   </td>
-                  <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-right">
+                  <td className="py-2.5 px-3 border-b border-[var(--color-border)]">
+                    <Badge statut={u.totpActif ? "succes" : "attention"}>{u.totpActif ? "Configuré" : "Non configuré"}</Badge>
+                  </td>
+                  <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-right whitespace-nowrap">
+                    {u.totpActif && (
+                      <button
+                        onClick={() => reinitialiserTotp(u)}
+                        className="text-xs font-bold text-[var(--color-warning)] bg-transparent border-none cursor-pointer mr-3"
+                      >
+                        Réinitialiser l'authenticator
+                      </button>
+                    )}
                     <button
                       onClick={() => basculerActif(u)}
                       className={`text-xs font-bold bg-transparent border-none cursor-pointer ${u.actif ? "text-[var(--color-danger)]" : "text-[var(--color-primary)]"}`}

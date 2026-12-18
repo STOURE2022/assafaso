@@ -51,6 +51,7 @@ const CHAMPS_MODIFIABLES = [
   "recusAnnuelsActif",
   "recusAnnuelsMois",
   "recusAnnuelsJour",
+  "connexionTotpActif",
 ] as const;
 
 parametres.put("/", async (c) => {

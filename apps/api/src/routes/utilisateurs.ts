@@ -11,9 +11,22 @@ const utilisateursRouter = new Hono<{ Bindings: Env; Variables: Variables }>();
 // Matrice des droits (section 3) : Paramètres, utilisateurs, journal d'audit = Administrateur seul.
 utilisateursRouter.use("*", exigerRole("Administrateur"));
 
+// `totpSecret` n'est jamais renvoyé au front, même à un Administrateur : c'est
+// un secret cryptographique, pas une donnée d'affichage (seul `totpActif`
+// indique si l'authenticator est configuré).
+const CHAMPS_PUBLICS = {
+  id: utilisateursTable.id,
+  email: utilisateursTable.email,
+  nom: utilisateursTable.nom,
+  role: utilisateursTable.role,
+  actif: utilisateursTable.actif,
+  totpActif: utilisateursTable.totpActif,
+  creeLe: utilisateursTable.creeLe,
+};
+
 utilisateursRouter.get("/", async (c) => {
   const db = createDb(c.env.DB);
-  const resultats = await db.select().from(utilisateursTable).orderBy(asc(utilisateursTable.nom));
+  const resultats = await db.select(CHAMPS_PUBLICS).from(utilisateursTable).orderBy(asc(utilisateursTable.nom));
   return c.json({ resultats });
 });
 
@@ -35,7 +48,7 @@ utilisateursRouter.post("/", async (c) => {
   const insertion = await db
     .insert(utilisateursTable)
     .values({ email, nom, role: body.role as Role, actif: true, creeLe: maintenant })
-    .returning();
+    .returning(CHAMPS_PUBLICS);
 
   await consignerAudit(c.env.DB, {
     utilisateurId: utilisateur.id,
@@ -90,7 +103,33 @@ utilisateursRouter.put("/:id", async (c) => {
     details: maj,
   });
 
-  const apres = (await db.select().from(utilisateursTable).where(eq(utilisateursTable.id, id)).limit(1))[0];
+  const apres = (await db.select(CHAMPS_PUBLICS).from(utilisateursTable).where(eq(utilisateursTable.id, id)).limit(1))[0];
+  return c.json(apres);
+});
+
+// Perte du téléphone/authenticator (section 9) : efface la configuration TOTP
+// pour forcer un nouveau scan de QR code à la prochaine connexion. Ne
+// déconnecte pas les sessions déjà ouvertes ailleurs.
+utilisateursRouter.post("/:id/reinitialiser-totp", async (c) => {
+  const utilisateurConnecte = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+
+  const db = createDb(c.env.DB);
+  const existant = (await db.select().from(utilisateursTable).where(eq(utilisateursTable.id, id)).limit(1))[0];
+  if (!existant) return c.json({ erreur: "Utilisateur introuvable." }, 404);
+
+  await db
+    .update(utilisateursTable)
+    .set({ totpSecret: null, totpActif: false, tentativesConnexion: 0, verrouConnexionJusqua: null })
+    .where(eq(utilisateursTable.id, id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateurConnecte.id,
+    action: "utilisateur.reinitialiser_totp",
+    cible: `utilisateur:${id}`,
+  });
+
+  const apres = (await db.select(CHAMPS_PUBLICS).from(utilisateursTable).where(eq(utilisateursTable.id, id)).limit(1))[0];
   return c.json(apres);
 });
 
