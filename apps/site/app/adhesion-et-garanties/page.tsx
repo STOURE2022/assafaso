@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarClock, Euro, HeartHandshake, Phone, ShieldCheck, Siren } from "lucide-react";
+import { CalendarClock, Euro, Phone, ShieldCheck, Siren } from "lucide-react";
 import { Reveal } from "../../components/Reveal";
 import { tarifsGaranties } from "../../data/tarifsGaranties";
 import { obtenirCelluleDeVeille } from "../../services/api";
@@ -130,8 +130,26 @@ export default async function AdhesionEtGaranties() {
           {/* La Voie Éternelle */}
           <Reveal className="space-y-6">
             <div className="flex items-center gap-3">
-              <HeartHandshake className="w-5 h-5 text-brand-gold" />
-              <h2 className="font-editorial font-semibold text-2xl sm:text-3xl text-brand-deep">Garanties du partenaire La Voie Éternelle</h2>
+              <a
+                href="https://lavoie-eternelle.fr/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Site de La Voie Éternelle (nouvel onglet)"
+                className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-brand-gold/30"
+              >
+                <img src="/partenaires/la-voie-eternelle.jpg" alt="" className="w-full h-full object-cover" />
+              </a>
+              <h2 className="font-editorial font-semibold text-2xl sm:text-3xl text-brand-deep">
+                Garanties du partenaire{" "}
+                <a
+                  href="https://lavoie-eternelle.fr/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-brand-gold/50 hover:decoration-brand-gold hover:text-brand-secondary transition"
+                >
+                  La Voie Éternelle
+                </a>
+              </h2>
             </div>
             <p className="text-sm text-brand-text leading-relaxed max-w-3xl">
               {laVoieEternelle.fraisAdhesion} Délai de carence : {laVoieEternelle.delaiCarenceJours} jours (6 mois)
