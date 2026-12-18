@@ -20,6 +20,7 @@ export interface Realisation {
   description: string;
   dateRealisation: string | null;
   photoCheminR2: string | null;
+  lienExterne: string | null;
   ordreAffichage: number;
 }
 

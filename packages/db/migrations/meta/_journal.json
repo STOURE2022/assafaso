@@ -281,6 +281,13 @@
       "when": 1797583205458,
       "tag": "0039_stale_lyja",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797588181590,
+      "tag": "0040_blue_exodus",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,7 @@ interface Realisation {
   description: string;
   dateRealisation: string | null;
   photoCheminR2: string | null;
+  lienExterne: string | null;
   ordreAffichage: number;
   actif: boolean;
 }
@@ -199,6 +200,7 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
   const [titre, setTitre] = useState("");
   const [description, setDescription] = useState("");
   const [dateRealisation, setDateRealisation] = useState("");
+  const [lienExterne, setLienExterne] = useState("");
   const [fichier, setFichier] = useState<File | null>(null);
   const [apercu, setApercu] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
@@ -207,6 +209,7 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
   const [editionTitre, setEditionTitre] = useState("");
   const [editionDescription, setEditionDescription] = useState("");
   const [editionDate, setEditionDate] = useState("");
+  const [editionLien, setEditionLien] = useState("");
   const [editionFichier, setEditionFichier] = useState<File | null>(null);
   const [editionApercu, setEditionApercu] = useState<string | null>(null);
   const [editionEnCours, setEditionEnCours] = useState(false);
@@ -228,12 +231,13 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
       const photoCheminR2 = fichier ? await uploaderPhoto(fichier) : undefined;
       await api("/site/realisations", {
         method: "POST",
-        body: JSON.stringify({ titre, description, dateRealisation: dateRealisation || undefined, photoCheminR2 }),
+        body: JSON.stringify({ titre, description, dateRealisation: dateRealisation || undefined, photoCheminR2, lienExterne: lienExterne.trim() || undefined }),
       });
       setOuvert(false);
       setTitre("");
       setDescription("");
       setDateRealisation("");
+      setLienExterne("");
       choisirFichier(null);
       charger();
     } catch (e) {
@@ -267,6 +271,7 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
     setEditionTitre(r.titre);
     setEditionDescription(r.description);
     setEditionDate(r.dateRealisation ?? "");
+    setEditionLien(r.lienExterne ?? "");
     setEditionFichier(null);
     setEditionApercu(r.photoCheminR2 ? urlMedia(r.photoCheminR2) : null);
   }
@@ -293,6 +298,7 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
           titre: editionTitre,
           description: editionDescription,
           dateRealisation: editionDate || null,
+          lienExterne: editionLien.trim() || null,
           ...(photoCheminR2 ? { photoCheminR2 } : {}),
         }),
       });
@@ -333,10 +339,22 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
               Description
               <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
             </label>
-            <label className="flex flex-col gap-1.5 text-sm font-semibold w-fit">
-              Date (facultatif)
-              <input type="date" value={dateRealisation} onChange={(e) => setDateRealisation(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
-            </label>
+            <div className="flex gap-3 flex-wrap">
+              <label className="flex flex-col gap-1.5 text-sm font-semibold w-fit">
+                Date (facultatif)
+                <input type="date" value={dateRealisation} onChange={(e) => setDateRealisation(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold flex-1 min-w-[220px]">
+                Lien "En savoir plus" (facultatif)
+                <input
+                  type="url"
+                  placeholder="https://…"
+                  value={lienExterne}
+                  onChange={(e) => setLienExterne(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+                />
+              </label>
+            </div>
             <div className="flex justify-end gap-2">
               <Button variante="secondaire" onClick={() => setOuvert(false)}>Annuler</Button>
               <Button onClick={creer} disabled={!titre.trim() || !description.trim() || enCours}>Créer</Button>
@@ -369,10 +387,22 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
                     Description
                     <textarea rows={2} value={editionDescription} onChange={(e) => setEditionDescription(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm resize-y" />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-sm font-semibold w-fit">
-                    Date
-                    <input type="date" value={editionDate} onChange={(e) => setEditionDate(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
-                  </label>
+                  <div className="flex gap-3 flex-wrap">
+                    <label className="flex flex-col gap-1.5 text-sm font-semibold w-fit">
+                      Date
+                      <input type="date" value={editionDate} onChange={(e) => setEditionDate(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+                    </label>
+                    <label className="flex flex-col gap-1.5 text-sm font-semibold flex-1 min-w-[220px]">
+                      Lien "En savoir plus" (facultatif)
+                      <input
+                        type="url"
+                        placeholder="https://…"
+                        value={editionLien}
+                        onChange={(e) => setEditionLien(e.target.value)}
+                        className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+                      />
+                    </label>
+                  </div>
                   <div className="flex justify-end gap-2">
                     <Button variante="secondaire" onClick={annulerEdition}>Annuler</Button>
                     <Button onClick={() => enregistrerEdition(r)} disabled={!editionTitre.trim() || !editionDescription.trim() || editionEnCours}>Enregistrer</Button>
@@ -391,6 +421,11 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
               <div className="py-3 pr-3 flex-1 min-w-0">
                 <div className="font-bold text-sm">{r.titre}{r.dateRealisation ? ` · ${new Date(r.dateRealisation).toLocaleDateString("fr-FR")}` : ""}</div>
                 <div className="text-sm text-[var(--color-text-muted)] mt-1">{r.description}</div>
+                {r.lienExterne && (
+                  <a href={r.lienExterne} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-[var(--color-primary)] mt-1 inline-block">
+                    🔗 Lien "En savoir plus"
+                  </a>
+                )}
               </div>
               {peutEcrire && (
                 <div className="flex flex-col gap-1.5 flex-none py-3 pr-3 justify-center">

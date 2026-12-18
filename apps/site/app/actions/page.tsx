@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Database, Image as ImageIcon } from "lucide-react";
+import { ArrowRight, Database, Image as ImageIcon } from "lucide-react";
 import { listerRealisations, urlMedia } from "../../services/api";
 
 export const metadata: Metadata = { title: "Réalisations" };
@@ -43,7 +43,7 @@ export default async function Actions() {
                       <ImageIcon className="w-7 h-7 text-brand-deep/40" />
                     </div>
                   )}
-                  <div className="p-6 flex-1 flex flex-col justify-between">
+                  <div className="p-6 flex-1 flex flex-col justify-between gap-3">
                     <div>
                       {r.dateRealisation && (
                         <span className="text-xs text-brand-text/75 font-medium">{new Date(r.dateRealisation).toLocaleDateString("fr-FR")}</span>
@@ -51,6 +51,17 @@ export default async function Actions() {
                       <h2 className="font-heading font-bold text-lg text-brand-deep leading-snug mt-1.5">{r.titre}</h2>
                       <p className="text-sm text-brand-text mt-2.5 leading-relaxed">{r.description}</p>
                     </div>
+                    {r.lienExterne && (
+                      <a
+                        href={r.lienExterne}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 text-sm font-heading font-semibold text-brand-deep hover:text-brand-secondary transition self-start no-underline"
+                      >
+                        En savoir plus
+                        <ArrowRight className="w-4 h-4 text-brand-gold" />
+                      </a>
+                    )}
                   </div>
                 </article>
               ))}

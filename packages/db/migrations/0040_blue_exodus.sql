@@ -1,0 +1,1 @@
+ALTER TABLE `realisations` ADD `lien_externe` text;

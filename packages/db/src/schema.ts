@@ -865,6 +865,9 @@ export const realisations = sqliteTable(
     description: text("description").notNull(),
     dateRealisation: text("date_realisation"),
     photoCheminR2: text("photo_chemin_r2"),
+    // Lien externe facultatif affiché comme bouton "En savoir plus" (post
+    // réseau social, article de presse, page dédiée…).
+    lienExterne: text("lien_externe"),
     ordreAffichage: integer("ordre_affichage").notNull().default(0),
     actif: integer("actif", { mode: "boolean" }).notNull().default(true),
     creeLe: text("cree_le").notNull(),

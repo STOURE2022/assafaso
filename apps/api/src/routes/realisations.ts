@@ -20,9 +20,12 @@ realisationsRouter.get("/", async (c) => {
 realisationsRouter.post("/", exigerEcriture, async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const body = await c.req
-    .json<{ titre?: string; description?: string; dateRealisation?: string; photoCheminR2?: string; ordreAffichage?: number }>()
+    .json<{ titre?: string; description?: string; dateRealisation?: string; photoCheminR2?: string; lienExterne?: string; ordreAffichage?: number }>()
     .catch(() => ({}) as Record<string, never>);
   if (!body.titre?.trim() || !body.description?.trim()) return c.json({ erreur: "Titre et description sont requis." }, 400);
+  if (body.lienExterne && !/^https?:\/\//i.test(body.lienExterne.trim())) {
+    return c.json({ erreur: "Le lien doit commencer par http:// ou https://." }, 400);
+  }
 
   const db = createDb(c.env.DB);
   const maintenant = new Date().toISOString();
@@ -33,6 +36,7 @@ realisationsRouter.post("/", exigerEcriture, async (c) => {
       description: body.description.trim(),
       dateRealisation: body.dateRealisation ?? null,
       photoCheminR2: body.photoCheminR2 ?? null,
+      lienExterne: body.lienExterne?.trim() || null,
       ordreAffichage: body.ordreAffichage ?? 0,
       creeLe: maintenant,
     })
@@ -57,10 +61,14 @@ realisationsRouter.put("/:id", exigerEcriture, async (c) => {
       description?: string;
       dateRealisation?: string | null;
       photoCheminR2?: string | null;
+      lienExterne?: string | null;
       ordreAffichage?: number;
       actif?: boolean;
     }>()
     .catch(() => ({}) as Record<string, never>);
+  if (body.lienExterne && !/^https?:\/\//i.test(body.lienExterne.trim())) {
+    return c.json({ erreur: "Le lien doit commencer par http:// ou https://." }, 400);
+  }
 
   const db = createDb(c.env.DB);
   const existante = (await db.select().from(realisations).where(eq(realisations.id, id)).limit(1))[0];
@@ -71,6 +79,7 @@ realisationsRouter.put("/:id", exigerEcriture, async (c) => {
   if (body.description !== undefined) maj.description = body.description;
   if (body.dateRealisation !== undefined) maj.dateRealisation = body.dateRealisation;
   if (body.photoCheminR2 !== undefined) maj.photoCheminR2 = body.photoCheminR2;
+  if (body.lienExterne !== undefined) maj.lienExterne = body.lienExterne?.trim() || null;
   if (body.ordreAffichage !== undefined) maj.ordreAffichage = body.ordreAffichage;
   if (body.actif !== undefined) maj.actif = body.actif;
 
