@@ -204,14 +204,14 @@ export default async function AdhesionEtGaranties() {
                     <thead>
                       <tr className="text-brand-deep font-heading text-xs uppercase tracking-wider">
                         <th className="px-5 py-3 bg-brand-beige" colSpan={2}>{ligne.formule}</th>
-                        <th className="px-5 py-3 bg-[#FDE8CC]">La Voie Éternelle</th>
-                        <th className="px-5 py-3 bg-[#D9ECF7]" colSpan={2}>&nbsp;</th>
+                        <th className="px-5 py-3 bg-[#FDE8CC]" colSpan={2}>La Voie Éternelle</th>
+                        <th className="px-5 py-3 bg-[#D9ECF7]">&nbsp;</th>
                       </tr>
                       <tr className="text-brand-deep font-heading text-xs uppercase tracking-wider">
                         <th className="px-5 py-3 bg-brand-beige">Pays</th>
                         <th className="px-5 py-3 bg-[#FDE8CC]">Plafond billet</th>
                         <th className="px-5 py-3 bg-[#FDE8CC]">Aide aux familles</th>
-                        <th className="px-5 py-3 bg-[#D9ECF7]">Assistance financière (décès pays d&apos;origine)</th>
+                        <th className="px-5 py-3 bg-[#FDE8CC]">Assistance financière (décès pays d&apos;origine)</th>
                         <th className="px-5 py-3 bg-[#D9ECF7]">ASOFASO — toute situation</th>
                       </tr>
                     </thead>
