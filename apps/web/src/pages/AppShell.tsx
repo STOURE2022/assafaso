@@ -99,7 +99,7 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
       <div className="flex flex-col md:flex-row flex-1">
         <nav
           onClick={() => setMenuOuvert(false)}
-          className={`${menuOuvert ? "flex" : "hidden"} md:flex w-full md:w-60 md:flex-none border-b md:border-b-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex-col gap-0.5`}
+          className={`${menuOuvert ? "flex" : "hidden"} md:flex w-full md:w-60 md:flex-none md:sticky md:top-0 md:self-start md:max-h-screen md:overflow-y-auto border-b md:border-b-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] p-3 flex-col gap-0.5`}
         >
           <div className="text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide px-3 py-1.5">
             Navigation — {LIBELLES_ROLES[utilisateur.role]}
