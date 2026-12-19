@@ -192,12 +192,14 @@ ageLimiteFamilleRouter.post("/:personneId/scinder", exigerEcriture, async (c) =>
 
   await notifierMembre(
     db,
+    c.env,
     ancienCompte.numero,
     "Changement de formule",
     `${personne.prenom} ${personne.nom} a été rattaché(e) à un nouveau compte individuel N° ${nouveauNumero}.`
   );
   await notifierMembre(
     db,
+    c.env,
     nouveauNumero,
     "Nouveau compte individuel",
     `Votre nouveau N° adhérent est ${nouveauNumero}. Vous êtes dispensé(e) des frais d'adhésion ; seules les cotisations à venir restent dues.`

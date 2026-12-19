@@ -2,7 +2,6 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { domainesVisibles, LIBELLES_ROLES } from "@asofaso/shared";
 import { NotificationBell } from "../components/NotificationBell";
-import { useServiceWorkerUpdate } from "../hooks/useServiceWorkerUpdate";
 import { useNavCompteurs, type NavCompteurs } from "../hooks/useNavCompteurs";
 import { urlLogo, useLogoSite } from "../hooks/useLogoSite";
 import type { Utilisateur } from "../hooks/useSession";
@@ -53,7 +52,6 @@ function cheminDomaine(cle: string): string | null {
 export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisateur; onDeconnexion: () => void }) {
   const navigate = useNavigate();
   const domaines = domainesVisibles(utilisateur.role);
-  const { disponible: majDisponible, actualiser } = useServiceWorkerUpdate();
   const compteurs = useNavCompteurs();
   const [menuOuvert, setMenuOuvert] = useState(false);
   const [categoriesRepliees, setCategoriesRepliees] = useState<Record<string, boolean>>({});
@@ -68,17 +66,6 @@ export function AppShell({ utilisateur, onDeconnexion }: { utilisateur: Utilisat
 
   return (
     <div className="min-h-screen flex flex-col">
-      {majDisponible && (
-        <div className="flex items-center justify-center gap-3 px-4 py-2 bg-[var(--color-success-bg)] border-b border-[var(--color-success)] text-[var(--color-success)] text-[13px] font-semibold flex-wrap">
-          <span>Une nouvelle version d'ASOFASO est disponible.</span>
-          <button
-            onClick={actualiser}
-            className="bg-[var(--color-success)] text-white border-none rounded-lg px-3 py-1 text-xs font-bold cursor-pointer"
-          >
-            Actualiser
-          </button>
-        </div>
-      )}
       <header className="flex items-center justify-between gap-4 px-6 py-3 border-b border-[var(--color-border)] bg-[var(--color-surface)] flex-wrap">
         <div className="flex items-center gap-2.5">
           <button

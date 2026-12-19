@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
+import { usePushSubscription } from "../hooks/usePushSubscription";
 
 interface Categorie {
   categorie: string;
@@ -14,13 +15,14 @@ type PermissionNavigateur = "defaut" | "accordee" | "refusee" | "indisponible";
 
 function permissionActuelle(): PermissionNavigateur {
   if (!("Notification" in window)) return "indisponible";
-  if (Notification.permission === "granted") return "accordee";
   if (Notification.permission === "denied") return "refusee";
+  if (Notification.permission === "granted") return "accordee";
   return "defaut";
 }
 
 export function PreferencesNotifications() {
   const navigate = useNavigate();
+  const push = usePushSubscription("/push-abonnement");
   const [categories, setCategories] = useState<Categorie[] | null>(null);
   const [permission, setPermission] = useState<PermissionNavigateur>(permissionActuelle);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -32,9 +34,8 @@ export function PreferencesNotifications() {
   }, []);
 
   async function demanderPermission() {
-    if (!("Notification" in window)) return;
-    const resultat = await Notification.requestPermission();
-    setPermission(resultat === "granted" ? "accordee" : resultat === "denied" ? "refusee" : "defaut");
+    const ok = await push.activer();
+    setPermission(ok ? "accordee" : permissionActuelle());
   }
 
   async function basculer(categorie: string, champ: "dansApp" | "push", valeur: boolean) {
@@ -46,13 +47,12 @@ export function PreferencesNotifications() {
     }
   }
 
-  const pushDisponible = permission === "accordee";
-  const banniere =
-    permission === "accordee"
-      ? { fond: "var(--color-success-bg)", bordure: "var(--color-success)", texte: "var(--color-success)", titre: "Notifications du navigateur activées sur cet appareil" }
-      : permission === "refusee"
-        ? { fond: "var(--color-danger-bg)", bordure: "var(--color-danger)", texte: "var(--color-danger)", titre: "Notifications bloquées par le navigateur" }
-        : { fond: "var(--color-warning-bg)", bordure: "var(--color-warning)", texte: "var(--color-warning)", titre: "Notifications du navigateur désactivées sur cet appareil" };
+  const pushDisponible = push.abonne;
+  const banniere = push.abonne
+    ? { fond: "var(--color-success-bg)", bordure: "var(--color-success)", texte: "var(--color-success)", titre: "Notifications du navigateur activées sur cet appareil" }
+    : permission === "refusee"
+      ? { fond: "var(--color-danger-bg)", bordure: "var(--color-danger)", texte: "var(--color-danger)", titre: "Notifications bloquées par le navigateur" }
+      : { fond: "var(--color-warning-bg)", bordure: "var(--color-warning)", texte: "var(--color-warning)", titre: "Notifications du navigateur désactivées sur cet appareil" };
 
   return (
     <div className="max-w-3xl flex flex-col gap-5">
@@ -81,17 +81,17 @@ export function PreferencesNotifications() {
           <p className="text-[13px] text-[var(--color-text-muted)] mt-1 mb-0">
             {permission === "refusee"
               ? "Autorisez les notifications pour ce site dans les réglages de votre navigateur pour les réactiver."
-              : "Fonctionne pendant que l'application est ouverte dans un onglet. Les alertes reçues l'application fermée arriveront avec une mise à jour ultérieure."}
+              : "Une fois activées, vous recevez une alerte même l'application fermée, pour les catégories cochées « Navigateur » ci-dessous."}
           </p>
         </div>
         {permission !== "refusee" && (
           <button
             onClick={demanderPermission}
-            disabled={permission === "accordee"}
+            disabled={push.abonne || push.enCours}
             className="rounded-lg border-none px-4.5 py-2.5 text-sm font-bold cursor-pointer disabled:opacity-60 disabled:cursor-default"
-            style={{ background: permission === "accordee" ? "var(--color-surface)" : "var(--color-primary)", color: permission === "accordee" ? "var(--color-text)" : "#fff" }}
+            style={{ background: push.abonne ? "var(--color-surface)" : "var(--color-primary)", color: push.abonne ? "var(--color-text)" : "#fff" }}
           >
-            {permission === "accordee" ? "Activées" : "Activer les notifications du navigateur"}
+            {push.abonne ? "Activées" : push.enCours ? "Activation…" : "Activer les notifications du navigateur"}
           </button>
         )}
       </div>

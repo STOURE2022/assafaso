@@ -49,6 +49,7 @@ assembleesRouter.post("/", exigerEcriture, async (c) => {
   const dateLibelle = new Date(body.date).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
   await notifierTousMembresActifs(
     db,
+    c.env,
     `Nouvelle assemblée : ${body.titre}`,
     `Le ${dateLibelle}${body.lieu ? ` · ${body.lieu}` : ""}. Plus de détails dans votre espace adhérent.`
   );

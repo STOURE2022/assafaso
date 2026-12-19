@@ -1,9 +1,16 @@
 // Service worker ASOFASO (jalon M9) : installabilité + page de repli hors
 // ligne + mise à jour contrôlée par l'utilisateur. Ne met JAMAIS en cache les
 // appels /api/* — les données de cotisation doivent toujours venir du serveur.
-const CACHE = "asofaso-v1";
+const CACHE = "asofaso-v2";
 const PAGE_HORS_LIGNE = "/hors-ligne.html";
-const PRECACHE = [PAGE_HORS_LIGNE, "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const PRECACHE = [
+  PAGE_HORS_LIGNE,
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-192-maskable.png",
+  "/icons/icon-512-maskable.png",
+];
 
 self.addEventListener("install", (evenement) => {
   evenement.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
@@ -47,5 +54,44 @@ self.addEventListener("fetch", (evenement) => {
           return reponseReseau;
         })
     )
+  );
+});
+
+// Notifications push (Web Push) : le navigateur a déjà déchiffré la charge
+// utile avant de livrer l'événement — voir apps/api/src/lib/push.ts pour
+// l'émission (titre/message en clair, jamais de donnée sensible dans le push
+// lui-même, seulement un rappel qu'il faut ouvrir l'app pour le détail).
+self.addEventListener("push", (evenement) => {
+  let donnees = { titre: "ASOFASO", message: "Vous avez une nouvelle notification." };
+  try {
+    if (evenement.data) donnees = { ...donnees, ...evenement.data.json() };
+  } catch {
+    // Charge illisible (format inattendu) : on garde le message générique ci-dessus.
+  }
+
+  evenement.waitUntil(
+    self.registration.showNotification(donnees.titre, {
+      body: donnees.message,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { lien: donnees.lien || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (evenement) => {
+  evenement.notification.close();
+  const lien = evenement.notification.data?.lien || "/";
+
+  evenement.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((fenetres) => {
+      for (const fenetre of fenetres) {
+        if (new URL(fenetre.url).origin === self.location.origin && "focus" in fenetre) {
+          fenetre.navigate(lien);
+          return fenetre.focus();
+        }
+      }
+      return self.clients.openWindow(lien);
+    })
   );
 });

@@ -24,6 +24,8 @@ import { Aide } from "./pages/Aide";
 import { InstallerApplication } from "./pages/InstallerApplication";
 import { Diagnostics } from "./pages/Diagnostics";
 import { useSessionMembre } from "./hooks/useSessionMembre";
+import { InstallBanner } from "./components/InstallBanner";
+import { MiseAJourBanner } from "./components/MiseAJourBanner";
 import { ConnexionAdherent } from "./pages/ConnexionAdherent";
 import { CreerAccesAdherent } from "./pages/CreerAccesAdherent";
 import { TableauDeBordAdherent } from "./pages/TableauDeBordAdherent";
@@ -60,7 +62,10 @@ export function App() {
   }
 
   return (
-    <Routes>
+    <>
+      <MiseAJourBanner />
+      <InstallBanner connecte={!!utilisateur || !!compteMembre} />
+      <Routes>
       <Route path="/connexion" element={utilisateur ? <Navigate to="/" replace /> : <Connexion onConnecte={rafraichir} />} />
 
       <Route
@@ -86,6 +91,10 @@ export function App() {
         element={
           compteMembre ? <MessagesAdherent onDeconnexion={deconnexionMembre} /> : <Navigate to="/espace-adherent/connexion" replace />
         }
+      />
+      <Route
+        path="/espace-adherent/installer"
+        element={<InstallerApplication retourVers="/espace-adherent" retourLibelle="Espace adhérent" />}
       />
 
       {utilisateur ? (
@@ -354,6 +363,7 @@ export function App() {
       )}
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }

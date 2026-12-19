@@ -50,7 +50,7 @@ demandesAdhesionRouter.post("/", async (c) => {
     details: { nom: body.nom, prenoms: body.prenoms, formuleSouhaitee: body.formuleSouhaitee },
   });
 
-  await notifierRole(db, "demande_adhesion", {
+  await notifierRole(db, c.env, "demande_adhesion", {
     titre: "Nouvelle demande d'adhésion en ligne",
     message: `${body.nom.trim()} ${body.prenoms.trim()} — formule ${body.formuleSouhaitee}`,
   });

@@ -20,6 +20,7 @@ import { and, asc, desc, eq, gte, max } from "drizzle-orm";
 import { genererJeton, hacherMotDePasse, verifierMotDePasse } from "../lib/crypto";
 import { consignerAudit } from "../lib/audit";
 import { notifierRole } from "../lib/notifications";
+import { enregistrerAbonnementPush, supprimerAbonnementPush, type AbonnementPush } from "../lib/push";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
 import { SESSION_MEMBRE_COOKIE } from "../middleware/sessionMembre";
@@ -209,7 +210,7 @@ membre.post("/demandes-personnes", async (c) => {
     details: { nom, prenom },
   });
 
-  await notifierRole(db, "demande_personne", {
+  await notifierRole(db, c.env, "demande_personne", {
     titre: "Nouvelle demande d'ajout de personne",
     message: `Compte N° ${session.compteNumero} propose d'ajouter ${prenom} ${nom}.`,
     lien: "/demandes-personnes",
@@ -263,7 +264,7 @@ membre.post("/demandes-documents/:id/envoyer", async (c) => {
     details: { demandeId: id, libelle: demande.libelle },
   });
 
-  await notifierRole(db, "document_recu", {
+  await notifierRole(db, c.env, "document_recu", {
     titre: "Document demandé reçu",
     message: `Compte N° ${session.compteNumero} a envoyé le document demandé : ${demande.libelle}.`,
     lien: `/comptes/${session.compteNumero}`,
@@ -337,7 +338,7 @@ membre.post("/coordonnees/demander", async (c) => {
   });
 
   const numerosProposes = [telephone, telephone2, telephone3, telephone4].filter(Boolean);
-  await notifierRole(db, "demande_coordonnees", {
+  await notifierRole(db, c.env, "demande_coordonnees", {
     titre: "Nouvelle demande de modification de coordonnées",
     message: `Compte N° ${session.compteNumero} propose${numerosProposes.length ? ` ${numerosProposes.length} numéro(s) de téléphone` : ""}${numerosProposes.length && email ? " et" : ""}${email ? ` e-mail ${email}` : ""}.`,
     lien: `/comptes/${session.compteNumero}`,
@@ -633,7 +634,7 @@ membre.post("/paiements/declarer", async (c) => {
   });
 
   const moisLabel = mois.map((m) => m.split("-").reverse().join("/")).join(", ");
-  await notifierRole(db, "declaration_paiement", {
+  await notifierRole(db, c.env, "declaration_paiement", {
     titre: "Nouvelle déclaration de paiement",
     message: `N° ${compte.numero} ${compte.nomPayeur} ${compte.prenomsPayeur} déclare ${euros(tarif * mois.length)} pour ${moisLabel} (${body.mode}).`,
     lien: "/paiements",
@@ -737,6 +738,34 @@ membre.get("/annonces/:id/piece-jointe", async (c) => {
   return new Response(objet.body as unknown as BodyInit, {
     headers: { "Content-Type": typeMime, "Content-Disposition": `${disposition}; filename="${nomFichier}"` },
   });
+});
+
+// Abonnement aux notifications push (navigateur/PWA) : un adhérent peut en
+// avoir plusieurs (un par appareil installé) — voir lib/push.ts.
+membre.post("/push-abonnement", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const body = await c.req.json<Partial<AbonnementPush>>().catch(() => ({}) as Partial<AbonnementPush>);
+  if (!body.endpoint || !body.keys?.p256dh || !body.keys?.auth) {
+    return c.json({ erreur: "Abonnement incomplet." }, 400);
+  }
+
+  const db = createDb(c.env.DB);
+  await enregistrerAbonnementPush(db, { compteNumero: session.compteNumero }, body as AbonnementPush);
+  return c.json({ ok: true });
+});
+
+membre.delete("/push-abonnement", async (c) => {
+  const session = c.get("membre");
+  if (!session) return c.json({ erreur: "Connexion requise." }, 401);
+
+  const body = await c.req.json<{ endpoint?: string }>().catch(() => ({}) as { endpoint?: string });
+  if (!body.endpoint) return c.json({ erreur: "Endpoint manquant." }, 400);
+
+  const db = createDb(c.env.DB);
+  await supprimerAbonnementPush(db, { compteNumero: session.compteNumero }, body.endpoint);
+  return c.json({ ok: true });
 });
 
 export default membre;

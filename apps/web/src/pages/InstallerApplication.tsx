@@ -9,15 +9,15 @@ const ONGLETS: { id: PlateformeInstallation; libelle: string }[] = [
   { id: "bureau", libelle: "Ordinateur" },
 ];
 
-export function InstallerApplication() {
+export function InstallerApplication({ retourVers = "/aide", retourLibelle = "Aide et prise en main" }: { retourVers?: string; retourLibelle?: string }) {
   const navigate = useNavigate();
   const { plateforme, peutInstaller, installee, installer } = usePwaInstall();
   const [onglet, setOnglet] = useState<PlateformeInstallation>(plateforme);
 
   return (
     <div className="max-w-2xl flex flex-col gap-5">
-      <button onClick={() => navigate("/aide")} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
-        ← Aide et prise en main
+      <button onClick={() => navigate(retourVers)} className="text-sm font-semibold self-start bg-transparent border-none cursor-pointer text-[var(--color-primary)]">
+        ← {retourLibelle}
       </button>
 
       <div>

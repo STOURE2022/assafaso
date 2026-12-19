@@ -27,6 +27,7 @@ import demandesPersonnesRouter from "./routes/demandesPersonnes";
 import demandesDocumentsRouter from "./routes/demandesDocuments";
 import utilisateursRouter from "./routes/utilisateurs";
 import annoncesRouter from "./routes/annonces";
+import pushRouter from "./routes/push";
 import relevesRouter from "./routes/releves";
 import dependantsRouter from "./routes/dependants";
 import ageLimiteFamilleRouter from "./routes/ageLimiteFamille";
@@ -94,6 +95,7 @@ app.route("/api/demandes-personnes", demandesPersonnesRouter);
 app.route("/api/demandes-documents", demandesDocumentsRouter);
 app.route("/api/utilisateurs", utilisateursRouter);
 app.route("/api/annonces", annoncesRouter);
+app.route("/api/push-abonnement", pushRouter);
 app.route("/api/releves", relevesRouter);
 app.route("/api/dependants", dependantsRouter);
 app.route("/api/age-limite-famille", ageLimiteFamilleRouter);
@@ -161,7 +163,7 @@ export default {
   // corrigé ici) ; wrangler.toml porte l'horaire réel.
   async scheduled(_event: ScheduledEvent, env: Env) {
     const db = createDb(env.DB);
-    await genererResumeQuotidien(db, env.DB);
+    await genererResumeQuotidien(db, env.DB, env);
     // Reçus annuels de cotisations (date d'échéance configurable, cf. Paramètres) :
     // n'agit qu'une fois la date atteinte, jamais plus d'une fois par an.
     await envoyerRecusAnnuelsSiEcheance(env, db, env.DB);

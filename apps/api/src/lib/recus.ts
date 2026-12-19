@@ -502,6 +502,7 @@ export async function genererRecuAnnuelPourCompte(
 
   await notifierMembre(
     db,
+    env,
     compteNumero,
     "Reçu annuel de cotisations disponible",
     `Votre reçu annuel de cotisations ${annee} (${euros(montant)} sur ${nbMoisPayes} mois) est disponible dans votre espace adhérent.`
@@ -566,7 +567,7 @@ export async function envoyerRecusAnnuelsSiEcheance(env: Env, db: Db, d1: D1Data
   await db.update(parametresAssociation).set({ derniereAnneeRecusAnnuelsGeneres: annee }).where(eq(parametresAssociation.id, 1));
 
   if (genere > 0) {
-    await notifierRole(db, "recus_annuels", {
+    await notifierRole(db, env, "recus_annuels", {
       titre: "Reçus annuels envoyés",
       message: `${genere} reçu(s) annuel(s) de cotisations ${annee} généré(s) et mis à disposition des adhérents à jour.`,
       lien: "/recus-annuels",

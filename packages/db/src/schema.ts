@@ -1007,3 +1007,27 @@ export const parametresSite = sqliteTable("parametres_site", {
   celluleVeilleContact2Tel: text("cellule_veille_contact2_tel").default("07 53 37 77 02"),
   modifieLe: text("modifie_le"),
 });
+
+/**
+ * Abonnements aux notifications push (Web Push, RFC 8291/8292) : un
+ * abonnement par couple (appareil, navigateur) — un adhérent ou un membre de
+ * l'équipe peut en avoir plusieurs (un par appareil installé). Exactement un
+ * des deux `compteNumero`/`utilisateurId` est renseigné selon le porteur de
+ * l'abonnement, jamais les deux (vérifié côté application, pas en base).
+ */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    compteNumero: integer("compte_numero").references(() => comptes.numero, { onUpdate: "cascade" }),
+    utilisateurId: integer("utilisateur_id").references(() => utilisateurs.id),
+    endpoint: text("endpoint").notNull().unique(),
+    cleP256dh: text("cle_p256dh").notNull(),
+    cleAuth: text("cle_auth").notNull(),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [
+    index("idx_push_subscriptions_compte").on(t.compteNumero),
+    index("idx_push_subscriptions_utilisateur").on(t.utilisateurId),
+  ]
+);

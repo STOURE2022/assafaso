@@ -28,6 +28,8 @@ import {
 import type { Role } from "@asofaso/shared";
 import { calculerDetailCompte } from "./detailCompte";
 import { chargerParametresTarifs } from "./parametresTarifs";
+import { envoyerNotificationsPush } from "./push";
+import type { Env } from "../types";
 
 type Db = ReturnType<typeof createDb>;
 
@@ -139,6 +141,7 @@ export const CATEGORIES: Record<CategorieNotification, MetaCategorie> = {
  */
 export async function notifierRole(
   db: Db,
+  env: Env,
   categorie: CategorieNotification,
   params: { titre: string; message?: string; lien?: string }
 ): Promise<number> {
@@ -158,6 +161,7 @@ export async function notifierRole(
       )
     );
   const desactivePar = new Set(preferences.filter((p) => !p.dansApp).map((p) => p.utilisateurId));
+  const activePushPar = new Set(preferences.filter((p) => p.push).map((p) => p.utilisateurId));
 
   const maintenant = new Date().toISOString();
   let nombre = 0;
@@ -171,6 +175,12 @@ export async function notifierRole(
       lien: params.lien ?? null,
       creeLe: maintenant,
     });
+    // "push" est un opt-in par catégorie (défaut désactivé, voir
+    // PreferencesNotifications) : contrairement à l'adhérent, un membre de
+    // l'équipe ne reçoit une alerte navigateur que s'il l'a explicitement activée.
+    if (activePushPar.has(u.id)) {
+      await envoyerNotificationsPush(db, env, { utilisateurId: u.id }, params.titre, params.message ?? "");
+    }
     nombre++;
   }
   return nombre;
@@ -182,7 +192,14 @@ export async function notifierRole(
  * 5.3), une annonce à un seul destinataire. Utilisé pour prévenir du résultat
  * d'une déclaration de paiement (validée ou refusée, section 5.6 bis).
  */
-export async function notifierMembre(db: Db, compteNumero: number, titre: string, message: string): Promise<void> {
+export async function notifierMembre(
+  db: Db,
+  env: Env,
+  compteNumero: number,
+  titre: string,
+  message: string,
+  filtreResume = "Alerte automatique — déclaration de paiement"
+): Promise<void> {
   const maintenant = new Date().toISOString();
   const insertion = await db
     .insert(annoncesTable)
@@ -192,7 +209,7 @@ export async function notifierMembre(db: Db, compteNumero: number, titre: string
       canalEmail: false,
       canalApp: true,
       filtreType: "Manuel",
-      filtreResume: "Alerte automatique — déclaration de paiement",
+      filtreResume,
       nbDestinataires: 1,
       nbExclus: 0,
       creePar: null,
@@ -206,6 +223,7 @@ export async function notifierMembre(db: Db, compteNumero: number, titre: string
     statut: "Envoye",
     creeLe: maintenant,
   });
+  await envoyerNotificationsPush(db, env, { compteNumero }, titre, message);
 }
 
 /**
@@ -213,7 +231,7 @@ export async function notifierMembre(db: Db, compteNumero: number, titre: string
  * l'infrastructure des messages groupés (section 5.3), comme `notifierMembre`
  * mais pour toute l'association d'un coup (ex. nouvelle assemblée créée).
  */
-export async function notifierTousMembresActifs(db: Db, titre: string, message: string): Promise<void> {
+export async function notifierTousMembresActifs(db: Db, env: Env, titre: string, message: string): Promise<void> {
   const comptesActifs = await db.select({ numero: comptesTable.numero }).from(comptesTable).where(eq(comptesTable.statut, "Actif"));
   if (comptesActifs.length === 0) return;
 
@@ -243,6 +261,7 @@ export async function notifierTousMembresActifs(db: Db, titre: string, message: 
       statut: "Envoye",
       creeLe: maintenant,
     });
+    await envoyerNotificationsPush(db, env, { compteNumero: compte.numero }, titre, message);
   }
 }
 
@@ -265,7 +284,7 @@ function euros(centimes: number): string {
  * l'administration (sursis, régularisation, exclusion) se prennent ensuite
  * depuis l'écran dédié — cette fonction ne fait que détecter et alerter.
  */
-export async function verifierEligibiliteDependants(db: Db): Promise<number> {
+export async function verifierEligibiliteDependants(db: Db, env: Env): Promise<number> {
   const maintenant = new Date();
   // Seuls les enfants sont visés : un conjoint ou un parent à charge peut
   // légitimement avoir plus de 21 ans sans que la règle ne s'applique.
@@ -296,32 +315,17 @@ export async function verifierEligibiliteDependants(db: Db): Promise<number> {
     const titre = `${p.prenom} ${p.nom} ${niveau === "NonEligible" ? "a atteint 21 ans" : "approche de 21 ans"}`;
     const message = `Compte N° ${p.compteNumero} — ${p.prenom} ${p.nom} ${suite}.`;
 
-    await notifierRole(db, "dependant_eligibilite", { titre, message, lien: `/comptes/${p.compteNumero}` });
+    await notifierRole(db, env, "dependant_eligibilite", { titre, message, lien: `/comptes/${p.compteNumero}` });
 
     // Alerte au parent, dans son espace adhérent (réutilise l'infrastructure des messages groupés, section 5.3).
-    const maintenantIso = maintenant.toISOString();
-    const insertionAnnonce = await db
-      .insert(annoncesTable)
-      .values({
-        titre,
-        message: `${p.prenom} ${p.nom} ${suite}. Contactez le secrétariat pour toute question.`,
-        canalEmail: false,
-        canalApp: true,
-        filtreType: "Manuel",
-        filtreResume: "Alerte automatique — éligibilité personne à charge (21 ans)",
-        nbDestinataires: 1,
-        nbExclus: 0,
-        creePar: null,
-        creeLe: maintenantIso,
-      })
-      .returning({ id: annoncesTable.id });
-    await db.insert(annoncesDestinataires).values({
-      annonceId: insertionAnnonce[0]!.id,
-      compteNumero: p.compteNumero,
-      canal: "DansApp",
-      statut: "Envoye",
-      creeLe: maintenantIso,
-    });
+    await notifierMembre(
+      db,
+      env,
+      p.compteNumero,
+      titre,
+      `${p.prenom} ${p.nom} ${suite}. Contactez le secrétariat pour toute question.`,
+      "Alerte automatique — éligibilité personne à charge (21 ans)"
+    );
 
     nbAlertes++;
   }
@@ -337,7 +341,7 @@ export async function verifierEligibiliteDependants(db: Db): Promise<number> {
  * explicite de l'administrateur, depuis l'écran dédié, peut faire passer la
  * personne en compte individuel (voir routes/ageLimiteFamille.ts).
  */
-export async function verifierAgeLimiteFamille(db: Db, ageLimiteFamilleAns: number): Promise<number> {
+export async function verifierAgeLimiteFamille(db: Db, env: Env, ageLimiteFamilleAns: number): Promise<number> {
   const maintenant = new Date();
 
   const lignesComptesFamille = await db
@@ -371,32 +375,17 @@ export async function verifierAgeLimiteFamille(db: Db, ageLimiteFamilleAns: numb
     const titre = `${p.prenom} ${p.nom} ${niveau === "AgeAtteint" ? `a atteint ${ageLimiteFamilleAns} ans` : `approche de ${ageLimiteFamilleAns} ans`}`;
     const message = `Compte N° ${p.compteNumero} — ${p.prenom} ${p.nom} ${suite}. Le compte peut être scindé en compte individuel depuis l'écran « Âge limite famille ».`;
 
-    await notifierRole(db, "age_limite_famille", { titre, message, lien: `/comptes/${p.compteNumero}` });
+    await notifierRole(db, env, "age_limite_famille", { titre, message, lien: `/comptes/${p.compteNumero}` });
 
     // Alerte à l'adhérent, dans son espace (réutilise l'infrastructure des messages groupés, section 5.3).
-    const maintenantIso = maintenant.toISOString();
-    const insertionAnnonce = await db
-      .insert(annoncesTable)
-      .values({
-        titre,
-        message: `${p.prenom} ${p.nom} ${suite}. Contactez le secrétariat pour toute question sur votre formule.`,
-        canalEmail: false,
-        canalApp: true,
-        filtreType: "Manuel",
-        filtreResume: "Alerte automatique — âge limite famille",
-        nbDestinataires: 1,
-        nbExclus: 0,
-        creePar: null,
-        creeLe: maintenantIso,
-      })
-      .returning({ id: annoncesTable.id });
-    await db.insert(annoncesDestinataires).values({
-      annonceId: insertionAnnonce[0]!.id,
-      compteNumero: p.compteNumero,
-      canal: "DansApp",
-      statut: "Envoye",
-      creeLe: maintenantIso,
-    });
+    await notifierMembre(
+      db,
+      env,
+      p.compteNumero,
+      titre,
+      `${p.prenom} ${p.nom} ${suite}. Contactez le secrétariat pour toute question sur votre formule.`,
+      "Alerte automatique — âge limite famille"
+    );
 
     nbAlertes++;
   }
@@ -442,7 +431,7 @@ export async function recalculerNiveauRelance(db: Db, d1: D1Database, compteNume
   }
 }
 
-export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
+export async function genererResumeQuotidien(db: Db, d1: D1Database, env: Env): Promise<{
   comptesARelancer: number;
   niveauxAtteints: number[];
   remisesADeposer: number;
@@ -515,7 +504,7 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
     const segments: string[] = [];
     if (comptesARelancer > 0) segments.push(`${comptesARelancer} compte(s) à relancer`);
     if (remisesADeposer > 0) segments.push(`${remisesADeposer} remise(s) à déposer`);
-    await notifierRole(db, "resume_quotidien", {
+    await notifierRole(db, env, "resume_quotidien", {
       titre: "Résumé du jour",
       message: segments.join(", ") + ".",
       lien: "/relances",
@@ -528,7 +517,7 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
       .map((n) => `N° ${n.numero} (niveau ${n.niveau})`)
       .join(", ");
     const reste = niveauxAtteints.length > 3 ? `, et ${niveauxAtteints.length - 3} autre(s)` : "";
-    await notifierRole(db, "compte_relancer", {
+    await notifierRole(db, env, "compte_relancer", {
       titre: `${niveauxAtteints.length} compte(s) ont atteint un niveau de relance supérieur`,
       message: `${liste}${reste}.`,
       lien: "/relances",
@@ -536,15 +525,15 @@ export async function genererResumeQuotidien(db: Db, d1: D1Database): Promise<{
   }
 
   if (especesAgees > 0) {
-    await notifierRole(db, "espece_agee", {
+    await notifierRole(db, env, "espece_agee", {
       titre: "Espèces en attente de remise",
       message: `${especesAgees} paiement(s) en espèces attendent une remise en banque depuis plus de 15 jours, pour un total de ${euros(montantAge)}.`,
       lien: "/caisse",
     });
   }
 
-  const alertesEligibiliteDependants = await verifierEligibiliteDependants(db);
-  const alertesAgeLimiteFamille = await verifierAgeLimiteFamille(db, param?.ageLimiteFamille ?? 65);
+  const alertesEligibiliteDependants = await verifierEligibiliteDependants(db, env);
+  const alertesAgeLimiteFamille = await verifierAgeLimiteFamille(db, env, param?.ageLimiteFamille ?? 65);
 
   return {
     comptesARelancer,

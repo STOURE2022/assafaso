@@ -165,7 +165,7 @@ paiementsRouter.post("/", exigerRole("Administrateur", "Tresorier"), async (c) =
   });
 
   const montantTotal = lignes.reduce((s, l) => s + l.montant, 0);
-  await notifierRole(db, "paiement_recu", {
+  await notifierRole(db, c.env, "paiement_recu", {
     titre: "Paiement reçu",
     message: `${euros(montantTotal)} (${body.type}) enregistré pour le compte N° ${compte.numero} — ${compte.nomPayeur} ${compte.prenomsPayeur}.`,
     lien: `/comptes/${compte.numero}`,
@@ -220,6 +220,7 @@ paiementsRouter.post("/:id/annuler", exigerRole("Administrateur", "Tresorier"), 
   const precisionAnnulation = typeAnnulation === "Rembourse" ? " Ce montant vous a été remboursé." : "";
   await notifierMembre(
     db,
+    c.env,
     paiement.compteNumero,
     "Paiement annulé",
     `Votre paiement de ${euros(paiement.montant)}${paiement.moisConcerne ? ` pour ${paiement.moisConcerne.slice(0, 7)}` : ""} a été annulé : ${body.motif}.${precisionAnnulation}`
@@ -255,6 +256,7 @@ paiementsRouter.post("/:id/valider", exigerRole("Administrateur", "Tresorier"), 
 
   await notifierMembre(
     db,
+    c.env,
     paiement.compteNumero,
     "Paiement validé",
     `Votre déclaration de ${euros(paiement.montant)} pour ${paiement.moisConcerne?.slice(0, 7) ?? "—"} a été validée. Le reçu est disponible dans votre historique.`
@@ -288,6 +290,7 @@ paiementsRouter.post("/:id/refuser", exigerRole("Administrateur", "Tresorier"), 
 
   await notifierMembre(
     db,
+    c.env,
     paiement.compteNumero,
     "Déclaration de paiement refusée",
     `Votre déclaration de ${euros(paiement.montant)} pour ${paiement.moisConcerne?.slice(0, 7) ?? "—"} a été refusée : ${body.motif}. Vous pouvez la corriger et la renvoyer.`
@@ -383,7 +386,7 @@ paiementsRouter.post("/especes/remises", exigerRole("Administrateur", "Tresorier
   });
 
   if (ecart !== 0) {
-    await notifierRole(db, "ecart_remise", {
+    await notifierRole(db, c.env, "ecart_remise", {
       titre: "Écart constaté sur une remise en banque",
       message: `Écart de ${euros(Math.abs(ecart))} (${ecart > 0 ? "déposé en plus" : "déposé en moins"}) sur la remise du ${body.date} — motif : ${body.ecartMotif}.`,
       lien: "/caisse",

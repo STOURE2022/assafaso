@@ -74,6 +74,7 @@ demandesDocumentsRouter.post("/", async (c) => {
 
   await notifierMembre(
     db,
+    c.env,
     body.compteNumero,
     "Document demandé",
     `Le secrétariat vous demande : ${libelle}. Rendez-vous dans votre tableau de bord pour l'envoyer.`
@@ -107,7 +108,7 @@ demandesDocumentsRouter.post("/:id/valider", async (c) => {
     details: { demandeId: id, libelle: demande.libelle },
   });
 
-  await notifierMembre(db, demande.compteNumero, "Document validé", `Votre document « ${demande.libelle} » a été validé. Merci.`);
+  await notifierMembre(db, c.env, demande.compteNumero, "Document validé", `Votre document « ${demande.libelle} » a été validé. Merci.`);
 
   return c.json({ ok: true });
 });
@@ -139,6 +140,7 @@ demandesDocumentsRouter.post("/:id/refuser", async (c) => {
 
   await notifierMembre(
     db,
+    c.env,
     demande.compteNumero,
     "Document refusé",
     `Votre document « ${demande.libelle} » a été refusé : ${motif}. Merci de le renvoyer depuis votre tableau de bord.`

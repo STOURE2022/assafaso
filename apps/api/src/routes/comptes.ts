@@ -258,7 +258,7 @@ comptesRouter.post("/:numero/coordonnees/valider", exigerRole("Administrateur", 
     details: { demandeId: demande.id, maj },
   });
 
-  await notifierMembre(db, numero, "Coordonnées mises à jour", "Votre demande de modification de coordonnées a été validée.");
+  await notifierMembre(db, c.env, numero, "Coordonnées mises à jour", "Votre demande de modification de coordonnées a été validée.");
 
   return c.json({ ok: true });
 });
@@ -289,6 +289,7 @@ comptesRouter.post("/:numero/coordonnees/refuser", exigerRole("Administrateur", 
 
   await notifierMembre(
     db,
+    c.env,
     numero,
     "Demande de coordonnées refusée",
     `Votre demande de modification de coordonnées a été refusée : ${body.motif}. Vous pouvez la corriger et la renvoyer.`

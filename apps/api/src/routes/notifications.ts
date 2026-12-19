@@ -102,7 +102,7 @@ notificationsRouter.put("/preferences", async (c) => {
 // seul recours en local où les Cron Triggers de production ne se déclenchent pas.
 notificationsRouter.post("/declencher-resume", exigerRole("Administrateur"), async (c) => {
   const db = createDb(c.env.DB);
-  const resultat = await genererResumeQuotidien(db, c.env.DB);
+  const resultat = await genererResumeQuotidien(db, c.env.DB, c.env);
   return c.json({ ok: true, ...resultat });
 });
 
