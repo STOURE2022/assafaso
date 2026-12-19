@@ -181,6 +181,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
     if (![telephoneCoordonnees, telephone2Coordonnees, telephone3Coordonnees, telephone4Coordonnees].some((t) => t.trim()) && !emailCoordonnees.trim()) {
       return;
     }
+    if (!confirm("Confirmez-vous l'envoi de cette demande de modification de coordonnées au secrétariat ?")) return;
     setEnvoiCoordonneesEnCours(true);
     setErreurCoordonnees(null);
     try {
@@ -243,6 +244,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
 
   async function envoyerDeclaration() {
     if (moisChoisis.length === 0) return;
+    if (!confirm("Confirmez-vous l'envoi de cette déclaration de paiement au trésorier ?")) return;
     setDeclarationEnCours(true);
     setErreurDeclaration(null);
     try {
@@ -280,6 +282,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
   }
 
   async function envoyerDocumentDemande(id: number, fichier: File) {
+    if (!confirm(`Confirmez-vous l'envoi du fichier « ${fichier.name} » au secrétariat ?`)) return;
     setEnvoiDocumentId(id);
     setErreurDocument(null);
     try {
@@ -318,6 +321,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
 
   async function envoyerDemande() {
     if (!nomMembre.trim() || !prenomMembre.trim() || !lienParenteMembre) return;
+    if (!confirm("Confirmez-vous l'envoi de cette demande au secrétariat ?")) return;
     setEnvoiEnCours(true);
     setErreurFormulaire(null);
     try {
