@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { NotificationBellAdherent } from "../components/NotificationBellAdherent";
 import { useNotificationsMembre } from "../hooks/useNotificationsMembre";
 import { api, ApiError } from "../lib/api";
@@ -140,6 +141,11 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
   const [donnees, setDonnees] = useState<DonneesAdherent | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [annee, setAnnee] = useState(new Date().getFullYear());
+  const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null);
+
+  function demanderConfirmation(message: string, action: () => void) {
+    setConfirmation({ message, action });
+  }
 
   const [filtreMoisPaiements, setFiltreMoisPaiements] = useState("");
   const [pagePaiements, setPagePaiements] = useState(1);
@@ -181,7 +187,6 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
     if (![telephoneCoordonnees, telephone2Coordonnees, telephone3Coordonnees, telephone4Coordonnees].some((t) => t.trim()) && !emailCoordonnees.trim()) {
       return;
     }
-    if (!confirm("Confirmez-vous l'envoi de cette demande de modification de coordonnées au secrétariat ?")) return;
     setEnvoiCoordonneesEnCours(true);
     setErreurCoordonnees(null);
     try {
@@ -244,7 +249,6 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
 
   async function envoyerDeclaration() {
     if (moisChoisis.length === 0) return;
-    if (!confirm("Confirmez-vous l'envoi de cette déclaration de paiement au trésorier ?")) return;
     setDeclarationEnCours(true);
     setErreurDeclaration(null);
     try {
@@ -282,7 +286,6 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
   }
 
   async function envoyerDocumentDemande(id: number, fichier: File) {
-    if (!confirm(`Confirmez-vous l'envoi du fichier « ${fichier.name} » au secrétariat ?`)) return;
     setEnvoiDocumentId(id);
     setErreurDocument(null);
     try {
@@ -321,7 +324,6 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
 
   async function envoyerDemande() {
     if (!nomMembre.trim() || !prenomMembre.trim() || !lienParenteMembre) return;
-    if (!confirm("Confirmez-vous l'envoi de cette demande au secrétariat ?")) return;
     setEnvoiEnCours(true);
     setErreurFormulaire(null);
     try {
@@ -622,7 +624,9 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                   </label>
                   {erreurDeclaration && <div className="text-xs text-[var(--color-danger)]">{erreurDeclaration}</div>}
                   <button
-                    onClick={envoyerDeclaration}
+                    onClick={() =>
+                      demanderConfirmation("Confirmez-vous l'envoi de cette déclaration de paiement au trésorier ?", envoyerDeclaration)
+                    }
                     disabled={moisChoisis.length === 0 || declarationEnCours}
                     className="w-full py-3 rounded-xl border-none bg-[var(--color-primary)] text-white font-bold text-sm cursor-pointer disabled:opacity-60"
                   >
@@ -855,7 +859,11 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                           disabled={envoiDocumentId !== null}
                           onChange={(e) => {
                             const fichier = e.target.files?.[0];
-                            if (fichier) envoyerDocumentDemande(d.id, fichier);
+                            if (fichier) {
+                              demanderConfirmation(`Confirmez-vous l'envoi du fichier « ${fichier.name} » au secrétariat ?`, () =>
+                                envoyerDocumentDemande(d.id, fichier)
+                              );
+                            }
                             e.target.value = "";
                           }}
                         />
@@ -950,7 +958,7 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                 {erreurFormulaire && <div className="text-xs text-[var(--color-danger)]">{erreurFormulaire}</div>}
                 <div className="flex gap-2.5">
                   <button
-                    onClick={envoyerDemande}
+                    onClick={() => demanderConfirmation("Confirmez-vous l'envoi de cette demande au secrétariat ?", envoyerDemande)}
                     disabled={!nomMembre.trim() || !prenomMembre.trim() || !lienParenteMembre || envoiEnCours}
                     className="bg-[var(--color-primary)] text-white border-none rounded-lg px-4 py-2 text-[13px] font-bold cursor-pointer disabled:opacity-60"
                   >
@@ -1101,7 +1109,12 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
                 {erreurCoordonnees && <div className="text-xs text-[var(--color-danger)]">{erreurCoordonnees}</div>}
                 <div className="flex gap-2.5">
                   <button
-                    onClick={envoyerDemandeCoordonnees}
+                    onClick={() =>
+                      demanderConfirmation(
+                        "Confirmez-vous l'envoi de cette demande de modification de coordonnées au secrétariat ?",
+                        envoyerDemandeCoordonnees
+                      )
+                    }
                     disabled={
                       (![telephoneCoordonnees, telephone2Coordonnees, telephone3Coordonnees, telephone4Coordonnees].some((t) => t.trim()) &&
                         !emailCoordonnees.trim()) ||
@@ -1132,6 +1145,18 @@ export function TableauDeBordAdherent({ onDeconnexion }: { onDeconnexion: () => 
           </div>
         </div>
       </main>
+
+      {confirmation && (
+        <ConfirmDialog
+          message={confirmation.message}
+          onAnnuler={() => setConfirmation(null)}
+          onConfirmer={() => {
+            const { action } = confirmation;
+            setConfirmation(null);
+            action();
+          }}
+        />
+      )}
     </div>
   );
 }
