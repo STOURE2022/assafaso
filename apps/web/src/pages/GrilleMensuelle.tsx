@@ -8,6 +8,7 @@ interface LigneGrille {
   numero: number;
   nomPayeur: string;
   prenomsPayeur: string;
+  statut: string;
   total: number;
   [cle: string]: unknown;
 }
@@ -32,6 +33,7 @@ function colonnesExport(): ColonneExport[] {
 export function GrilleMensuelle() {
   const navigate = useNavigate();
   const [annee, setAnnee] = useState(new Date().getFullYear());
+  const [statutFiltre, setStatutFiltre] = useState<"tous" | "actif" | "clos">("tous");
   const [donnees, setDonnees] = useState<{ resultats: LigneGrille[] } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -41,7 +43,11 @@ export function GrilleMensuelle() {
       .catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
   }, [annee]);
 
-  const totauxMensuels = MOIS_LIBELLES.map((_, i) => (donnees?.resultats ?? []).reduce((s, l) => s + ((l[`mois_${i + 1}`] as number) ?? 0), 0));
+  const lignesFiltrees = (donnees?.resultats ?? []).filter(
+    (l) => statutFiltre === "tous" || (statutFiltre === "actif" ? l.statut === "Actif" : l.statut !== "Actif")
+  );
+
+  const totauxMensuels = MOIS_LIBELLES.map((_, i) => lignesFiltrees.reduce((s, l) => s + ((l[`mois_${i + 1}`] as number) ?? 0), 0));
   const totalGeneral = totauxMensuels.reduce((s, v) => s + v, 0);
 
   async function exporter(format: "csv" | "excel") {
@@ -50,10 +56,10 @@ export function GrilleMensuelle() {
       nomFichier: `grille-mensuelle-${annee}.${format === "csv" ? "csv" : "xlsx"}`,
       titre: `Grille mensuelle ${annee}`,
       colonnes: colonnesExport(),
-      lignes: donnees.resultats,
+      lignes: lignesFiltrees,
       periode: String(annee),
       typeAudit: "grille_mensuelle",
-      filtres: { annee },
+      filtres: { annee, statut: statutFiltre },
     };
     if (format === "csv") await exporterCSV(options);
     else await exporterExcel(options);
@@ -78,6 +84,15 @@ export function GrilleMensuelle() {
                 {a}
               </option>
             ))}
+          </select>
+          <select
+            value={statutFiltre}
+            onChange={(e) => setStatutFiltre(e.target.value as "tous" | "actif" | "clos")}
+            className="text-sm border border-[var(--color-border)] rounded-lg px-2.5 py-2"
+          >
+            <option value="tous">Tous les statuts</option>
+            <option value="actif">Actifs</option>
+            <option value="clos">Clos</option>
           </select>
           <Button variante="secondaire" onClick={() => exporter("csv")} disabled={!donnees}>
             ⬇ Exporter en CSV
@@ -107,7 +122,7 @@ export function GrilleMensuelle() {
               </tr>
             </thead>
             <tbody>
-              {donnees.resultats.map((l) => (
+              {lignesFiltrees.map((l) => (
                 <tr key={l.numero}>
                   <td className="py-1 px-2 border-b border-[var(--color-border)] font-mono text-xs text-[var(--color-text-muted)] whitespace-nowrap">
                     {l.numero}

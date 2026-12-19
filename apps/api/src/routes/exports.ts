@@ -172,7 +172,7 @@ exportsRouter.get("/grille-mensuelle", exigerRole("Administrateur", "Tresorier",
       parMois[`mois_${m}`] = montant;
       total += montant;
     }
-    return { numero: compte.numero, nomPayeur: compte.nomPayeur, prenomsPayeur: compte.prenomsPayeur, ...parMois, total };
+    return { numero: compte.numero, nomPayeur: compte.nomPayeur, prenomsPayeur: compte.prenomsPayeur, statut: compte.statut, ...parMois, total };
   });
 
   return c.json({ annee, resultats });
