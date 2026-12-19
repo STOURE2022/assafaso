@@ -2,9 +2,14 @@ import { and, eq, max } from "drizzle-orm";
 import { comptes as comptesTable, createDb, paiements as paiementsTable, relevesLignes as relevesLignesTable } from "@asofaso/db";
 import { moisAPayer, tarifDuCompte, type Formule, type ParametresTarifs } from "@asofaso/core";
 import { assurerRecuPourPaiement } from "./recus";
+import { notifierMembre } from "./notifications";
 import type { Env } from "../types";
 
 type Db = ReturnType<typeof createDb>;
+
+function euros(centimes: number): string {
+  return (centimes / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
 
 /** IBAN (FR, ou autre pays : 2 lettres + 2 chiffres + 11 à 30 alphanumériques) : masqué à l'affichage (section 5.5). */
 export function masquerIban(texte: string): string {
@@ -183,25 +188,65 @@ export async function rapprocherLigne(
     const moisDepart = dernier?.maxMois ? moisAPayer(dernier.maxMois, 2)[1]! : compte.debutCotisation;
     const montantParMois = ligne.montant / nbMois;
 
+    // Une déclaration de l'adhérent (section 5.6 bis) en attente de validation
+    // pour ce compte/mois ne doit jamais donner lieu à un second paiement une
+    // fois le virement retrouvé dans le relevé : on la valide à sa place
+    // plutôt que d'en créer un nouveau (sinon le même versement réel est
+    // compté deux fois — une fois "declare_membre", une fois "releve_bancaire").
+    const enAttente = await db
+      .select()
+      .from(paiementsTable)
+      .where(
+        and(
+          eq(paiementsTable.compteNumero, args.compteNumero),
+          eq(paiementsTable.type, "Cotisation"),
+          eq(paiementsTable.statut, "en_attente_validation")
+        )
+      );
+    const enAttenteParMois = new Map(enAttente.map((p) => [p.moisConcerne, p]));
+
     for (const mois of moisAPayer(moisDepart, nbMois)) {
-      const insertion = await db
-        .insert(paiementsTable)
-        .values({
-          compteNumero: args.compteNumero,
-          datePaiement: ligne.date,
-          type: "Cotisation",
-          moisConcerne: mois,
-          montant: montantParMois,
-          mode: args.mode,
-          origine: "releve_bancaire",
-          statut: "valide",
-          saisiPar: args.utilisateurId,
-          validePar: args.utilisateurId,
-          releveLigneId: ligne.id,
-          creeLe: maintenant,
-        })
-        .returning({ id: paiementsTable.id });
-      await assurerRecuPourPaiement(env, db, insertion[0]!.id, args.utilisateurId);
+      const declarationEnAttente = enAttenteParMois.get(mois);
+      if (declarationEnAttente) {
+        await db
+          .update(paiementsTable)
+          .set({
+            datePaiement: ligne.date,
+            montant: montantParMois,
+            mode: args.mode,
+            statut: "valide",
+            validePar: args.utilisateurId,
+            releveLigneId: ligne.id,
+          })
+          .where(eq(paiementsTable.id, declarationEnAttente.id));
+        await assurerRecuPourPaiement(env, db, declarationEnAttente.id, args.utilisateurId);
+        await notifierMembre(
+          db,
+          env,
+          args.compteNumero,
+          "Paiement validé",
+          `Votre déclaration de ${euros(montantParMois)} pour ${mois.slice(0, 7)} a été validée (virement retrouvé dans le relevé bancaire). Le reçu est disponible dans votre historique.`
+        );
+      } else {
+        const insertion = await db
+          .insert(paiementsTable)
+          .values({
+            compteNumero: args.compteNumero,
+            datePaiement: ligne.date,
+            type: "Cotisation",
+            moisConcerne: mois,
+            montant: montantParMois,
+            mode: args.mode,
+            origine: "releve_bancaire",
+            statut: "valide",
+            saisiPar: args.utilisateurId,
+            validePar: args.utilisateurId,
+            releveLigneId: ligne.id,
+            creeLe: maintenant,
+          })
+          .returning({ id: paiementsTable.id });
+        await assurerRecuPourPaiement(env, db, insertion[0]!.id, args.utilisateurId);
+      }
       moisConcernes.push(mois);
     }
   } else {
