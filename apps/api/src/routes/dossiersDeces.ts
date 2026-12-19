@@ -57,6 +57,7 @@ dossiersRouter.get("/", async (c) => {
       personneRole: personnesTable.role,
       dateDeces: personnesTable.dateDeces,
       compteNomPayeur: comptesTable.nomPayeur,
+      comptePrenomsPayeur: comptesTable.prenomsPayeur,
       compteStatut: comptesTable.statut,
     })
     .from(dossiersDeces)

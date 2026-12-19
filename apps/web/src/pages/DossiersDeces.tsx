@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { api, ApiError } from "../lib/api";
+import { correspondRecherche } from "@asofaso/shared";
 
 interface LigneDossier {
   id: number;
@@ -14,6 +15,7 @@ interface LigneDossier {
   personneRole: string;
   dateDeces: string | null;
   compteNomPayeur: string;
+  comptePrenomsPayeur: string;
   compteStatut: string;
 }
 
@@ -38,13 +40,7 @@ export function DossiersDeces() {
 
   const filtres = (resultats ?? []).filter((d) => {
     if (filtreStatut !== "tous" && d.statut !== filtreStatut) return false;
-    if (!recherche) return true;
-    const terme = recherche.toLowerCase();
-    return (
-      `${d.personneNom} ${d.personnePrenom}`.toLowerCase().includes(terme) ||
-      String(d.compteNumero).includes(terme) ||
-      d.compteNomPayeur.toLowerCase().includes(terme)
-    );
+    return correspondRecherche(recherche, d.compteNumero, d.personneNom, d.personnePrenom, d.compteNomPayeur, d.comptePrenomsPayeur);
   });
 
   return (

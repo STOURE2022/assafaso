@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { comptes as comptesTable, createDb, paiements as paiementsTable, recus as recusTable } from "@asofaso/db";
 import { and, eq } from "drizzle-orm";
 import type { Compte, Paiement } from "@asofaso/core";
+import { correspondRecherche } from "@asofaso/shared";
 import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
@@ -96,9 +97,7 @@ recusAnnuelsRouter.get("/", async (c) => {
   let resultats = await construireLignes(c, annee);
 
   if (recherche) {
-    resultats = resultats.filter(
-      (r) => String(r.numero).includes(recherche) || r.nomPayeur.toLowerCase().includes(recherche) || r.prenomsPayeur.toLowerCase().includes(recherche)
-    );
+    resultats = resultats.filter((r) => correspondRecherche(recherche, r.numero, r.nomPayeur, r.prenomsPayeur));
   }
   if (statutFiltre === "a_jour") resultats = resultats.filter((r) => r.aJour);
   if (statutFiltre === "retard") resultats = resultats.filter((r) => !r.aJour);

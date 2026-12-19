@@ -10,6 +10,7 @@ import {
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Compte, Paiement } from "@asofaso/core";
 import { moisReference } from "@asofaso/core";
+import { correspondRecherche } from "@asofaso/shared";
 import { exigerRole } from "../middleware/roles";
 import { chargerParametresTarifs } from "../lib/parametresTarifs";
 import { calculerDetailCompte } from "../lib/detailCompte";
@@ -88,12 +89,7 @@ exportsRouter.get("/comptes", async (c) => {
   });
 
   if (recherche) {
-    resultats = resultats.filter(
-      (r) =>
-        String(r.compte.numero).includes(recherche) ||
-        r.ligne.nomPayeur.toLowerCase().includes(recherche) ||
-        r.ligne.prenomsPayeur.toLowerCase().includes(recherche)
-    );
+    resultats = resultats.filter((r) => correspondRecherche(recherche, r.compte.numero, r.ligne.nomPayeur, r.ligne.prenomsPayeur));
   }
   if (statutFiltre === "actif") resultats = resultats.filter((r) => r.compte.statut === "Actif");
   if (statutFiltre === "clos") resultats = resultats.filter((r) => r.compte.statut !== "Actif");

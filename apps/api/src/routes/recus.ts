@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { comptes as comptesTable, createDb, paiements as paiementsTable, recus as recusTable } from "@asofaso/db";
 import { desc, eq, ne } from "drizzle-orm";
+import { correspondRecherche } from "@asofaso/shared";
 import { exigerRole } from "../middleware/roles";
 import { assurerRecuPourPaiement } from "../lib/recus";
 import { consignerAudit } from "../lib/audit";
@@ -76,13 +77,7 @@ recusRouter.get("/", async (c) => {
 
   if (annee) resultats = resultats.filter((r) => String(r.annee) === annee);
   if (recherche) {
-    resultats = resultats.filter(
-      (r) =>
-        r.numero.toLowerCase().includes(recherche) ||
-        String(r.compteNumero).includes(recherche) ||
-        r.nomPayeur.toLowerCase().includes(recherche) ||
-        r.prenomsPayeur.toLowerCase().includes(recherche)
-    );
+    resultats = resultats.filter((r) => correspondRecherche(recherche, r.numero, r.compteNumero, r.nomPayeur, r.prenomsPayeur));
   }
 
   return c.json({ resultats });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
+import { correspondRecherche } from "@asofaso/shared";
 
 interface LigneCompte {
   numero: number;
@@ -58,11 +59,7 @@ export function ComptesAdherents() {
 
   const lignes = (comptes ?? [])
     .filter((c) => filtre === "tous" || (filtre === "actifs" ? c.accesActif : !c.accesActif))
-    .filter((c) => {
-      const r = recherche.trim().toLowerCase();
-      if (!r) return true;
-      return String(c.numero).includes(r) || c.nomPayeur.toLowerCase().includes(r) || c.prenomsPayeur.toLowerCase().includes(r);
-    });
+    .filter((c) => correspondRecherche(recherche, c.numero, c.nomPayeur, c.prenomsPayeur));
 
   return (
     <div className="max-w-5xl flex flex-col gap-5">

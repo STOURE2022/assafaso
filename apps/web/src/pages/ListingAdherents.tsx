@@ -4,6 +4,7 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
 import { exporterCSV, exporterExcel, type ColonneExport } from "../lib/exporter";
+import { correspondRecherche } from "@asofaso/shared";
 
 interface Personne {
   compteNumero: number;
@@ -86,9 +87,8 @@ export function ListingAdherents() {
 
   const filtrees = useMemo(() => {
     if (!personnes) return [];
-    const r = recherche.toLowerCase();
     return personnes.filter((p) => {
-      if (r && !`${p.nom} ${p.prenom}`.toLowerCase().includes(r) && !String(p.compteNumero).includes(r)) return false;
+      if (!correspondRecherche(recherche, p.compteNumero, p.nom, p.prenom)) return false;
       if (trancheFiltre !== "toutes" && p.trancheAge !== trancheFiltre) return false;
       if (statutFiltre !== "toutes" && p.statut !== statutFiltre) return false;
       return true;
