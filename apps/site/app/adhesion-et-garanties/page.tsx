@@ -115,7 +115,7 @@ export default async function AdhesionEtGaranties() {
                 </ul>
               </div>
               <div className="rounded-2xl bg-brand-beige/65 p-6 border border-brand-cream space-y-2.5">
-                <h3 className="font-heading font-bold text-brand-deep">Aide financière sans condition d&apos;ancienneté ou d&apos;âge</h3>
+                <h3 className="font-heading font-bold text-brand-deep">Aide financière au bout de 6 mois de carence après l&apos;adhésion</h3>
                 <p className="text-sm text-brand-text leading-relaxed">
                   Aide financière de {euros(asofaso.aideFamilleSansCondition.montantEur)} aux familles ({asofaso.aideFamilleSansCondition.beneficiaires}) pour{" "}
                   {asofaso.aideFamilleSansCondition.usage}.

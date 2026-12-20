@@ -96,9 +96,9 @@ export const chatbotFaq: EntreeFaq[] = [
   },
   {
     id: "aide-sans-condition",
-    question: "Quelle aide financière sans condition d'ancienneté ?",
-    motsCles: ["aide financiere", "aide sans condition", "aide aux familles", "funerailles"],
-    reponse: `ASOFASO verse une aide financière de ${euros(asofaso.aideFamilleSansCondition.montantEur)} aux familles (${asofaso.aideFamilleSansCondition.beneficiaires}) pour ${asofaso.aideFamilleSansCondition.usage}, sans condition d'ancienneté ni d'âge d'adhésion. ${asofaso.aideFamilleSansCondition.exclusion}`,
+    question: "Quelle aide financière après 6 mois d'adhésion ?",
+    motsCles: ["aide financiere", "aide apres 6 mois", "carence", "aide aux familles", "funerailles"],
+    reponse: `ASOFASO verse une aide financière de ${euros(asofaso.aideFamilleSansCondition.montantEur)} aux familles (${asofaso.aideFamilleSansCondition.beneficiaires}) pour ${asofaso.aideFamilleSansCondition.usage}, au bout de 6 mois de carence après l'adhésion. ${asofaso.aideFamilleSansCondition.exclusion}`,
   },
   {
     id: "voie-eternelle",
