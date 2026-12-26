@@ -47,7 +47,7 @@ export default async function Adhesion() {
                   <div>
                     <h3 className="font-heading font-bold text-sm sm:text-base text-brand-deep">Critères d&apos;éligibilité</h3>
                     <p className="text-xs sm:text-sm text-brand-text mt-1 leading-relaxed">
-                      Être âgé(e) d&apos;<strong>au moins 18 ans</strong>, jouir de ses droits civiques, et accepter les
+                      Être âgé(e) de <strong>18 à 64 ans au plus</strong>, jouir de ses droits civiques, et accepter les
                       statuts ainsi que le règlement intérieur de l&apos;association.
                     </p>
                   </div>

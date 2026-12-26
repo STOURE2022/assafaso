@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Award, FileText, Gavel, Users } from "lucide-react";
+import { Award, FileText, Gavel, ScrollText, Users } from "lucide-react";
 import { listerMissions } from "../../services/api";
 
 export const metadata: Metadata = { title: "Qui sommes-nous" };
@@ -26,8 +26,8 @@ const PILIERS = [
   },
   {
     Icone: FileText,
-    titre: "Historique détaillé",
-    texte: "La date précise de déclaration et les archives historiques seront complétées depuis les statuts déposés.",
+    titre: "Textes officiels",
+    texte: "Statuts et règlement intérieur adoptés en assemblée générale à Noisiel le 19 décembre 2026, consultables en ligne.",
     photo: "/principes/historique-detaille.jpg",
   },
 ];
@@ -80,6 +80,25 @@ export default async function QuiSommesNous() {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-brand-cream bg-brand-beige/65 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center gap-5 shadow-card">
+            <div className="w-12 h-12 rounded-xl bg-white text-brand-deep border border-brand-gold/40 flex items-center justify-center shrink-0">
+              <ScrollText className="w-6 h-6 text-brand-secondary" />
+            </div>
+            <div className="flex-1 space-y-1.5">
+              <h2 className="font-editorial font-semibold text-xl sm:text-2xl text-brand-deep">Statuts et règlement intérieur</h2>
+              <p className="text-sm text-brand-text leading-relaxed">
+                Association loi 1901 dont le siège est à Noisiel (77186). Ses statuts et son règlement intérieur, adoptés en assemblée
+                générale le 19 décembre 2026, sont consultables en ligne et téléchargeables en PDF.
+              </p>
+            </div>
+            <Link
+              href="/statuts-et-reglement"
+              className="btn-sheen inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-heading font-semibold bg-brand-deep text-white hover:bg-brand-secondary transition-colors shadow-subtle no-underline shrink-0"
+            >
+              Consulter les textes
+            </Link>
           </div>
 
           <div className="pt-6 border-t border-brand-beige space-y-6">

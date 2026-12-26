@@ -43,6 +43,7 @@ export async function Footer() {
               <li><Link href="/nos-sadaqas" className="hover:text-white transition no-underline">Nos sadaqas</Link></li>
               <li><Link href="/actions" className="hover:text-white transition no-underline">Réalisations &amp; actualités</Link></li>
               <li><Link href="/dirigeants" className="hover:text-white transition no-underline">Le Bureau</Link></li>
+              <li><Link href="/statuts-et-reglement" className="hover:text-white transition no-underline">Statuts &amp; règlement intérieur</Link></li>
             </ul>
           </div>
 

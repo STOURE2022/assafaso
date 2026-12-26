@@ -1,7 +1,10 @@
 import type { EntreeFaq } from "../lib/chatbot";
 import { tarifsGaranties } from "./tarifsGaranties";
+import { statuts } from "./textesOfficiels";
 
 const { asofaso, laVoieEternelle, sadaqas, tableauRecapitulatif } = tarifsGaranties;
+const DATE_TEXTES = `${statuts.lieu}, le ${statuts.adopteLe}`;
+const PAGE_TEXTES = "Texte intégral et PDF officiels sur la page « Statuts et règlement intérieur » du site (lien dans le pied de page et sur « Qui sommes-nous »).";
 
 function euros(montant: number): string {
   return montant.toLocaleString("fr-FR") + " €";
@@ -147,9 +150,14 @@ export const chatbotFaq: EntreeFaq[] = [
       "comment devenir membre",
       "comment m inscrire",
       "comment faire pour adherer",
+      "conditions d adhesion",
+      "conditions pour adherer",
+      "qui peut adherer",
+      "age minimum",
+      "age pour adherer",
     ],
     reponse:
-      "L'adhésion est libre et volontaire pour toute personne majeure (18 ans minimum) acceptant les statuts et le règlement intérieur. La demande est adressée au Président puis soumise à l'Assemblée Générale. Le plus simple : contactez l'équipe sur WhatsApp depuis la page « Adhésion ».",
+      "Selon les statuts (art. 6) et le règlement intérieur (art. 2), l'adhésion est libre et volontaire pour toute personne âgée de 18 à 64 ans au plus, jouissant de ses droits civiques et acceptant les statuts et le règlement intérieur. La demande est adressée au (à la) président(e) du bureau exécutif, puis soumise à l'Assemblée Générale pour approbation. Le plus simple : contactez l'équipe sur WhatsApp depuis la page « Adhésion ».",
   },
   {
     id: "missions",
@@ -169,6 +177,10 @@ export const chatbotFaq: EntreeFaq[] = [
       "mail",
       "adresse",
       "siege",
+      "siege social",
+      "noisiel",
+      "luzard",
+      "ou se trouve l association",
       "horaire",
       "horaires",
       "heure d ouverture",
@@ -180,7 +192,7 @@ export const chatbotFaq: EntreeFaq[] = [
       "litige",
     ],
     reponse:
-      "Siège : 3 Cours de Luzard, Noisiel (France). E-mail : soutraasofaso@gmail.com. Téléphones : +33 7 54 20 51 61 et +33 6 66 31 53 40. Permanence le dernier samedi du mois, de 09h à 18h.",
+      "Siège social (statuts, art. 4) : 3 cours du Luzard, 77186 Noisiel (France) — l'association intervient partout en France où cela est nécessaire. E-mail : soutraasofaso@gmail.com. Téléphones : +33 7 54 20 51 61 et +33 6 66 31 53 40. Permanence le dernier samedi du mois, de 09h à 18h.",
   },
   {
     id: "soutenir",
@@ -244,7 +256,7 @@ export const chatbotFaq: EntreeFaq[] = [
       "duree de l adhesion",
     ],
     reponse:
-      "L'adhésion n'a pas de durée limite : elle se poursuit tant que les cotisations sont à jour, jusqu'à démission, exclusion ou décès. Il n'y a pas de démarche de résiliation en ligne — pour vous retirer de l'association, contactez directement l'équipe ASOFASO (e-mail, téléphone ou lors de la permanence mensuelle).",
+      "L'adhésion n'a pas de durée limite : elle se poursuit tant que les cotisations sont à jour, jusqu'à démission, exclusion ou décès. Pour démissionner (règlement intérieur, art. 3 ; statuts, art. 8), vous devez en informer le (la) président(e) du bureau exécutif, être à jour de vos cotisations et honorer vos autres engagements ; la démission doit parvenir au bureau exécutif entre 15 et 30 jours avant l'assemblée générale ordinaire. Les cotisations déjà versées ne sont pas remboursées. Il n'y a pas de démarche en ligne — contactez directement l'équipe ASOFASO (e-mail, téléphone ou permanence mensuelle).",
   },
   {
     id: "regle-21-ans",
@@ -256,9 +268,9 @@ export const chatbotFaq: EntreeFaq[] = [
   {
     id: "age-limite-famille-65",
     question: "Que devient un compte famille quand le titulaire ou son conjoint atteint 65 ans ?",
-    motsCles: ["age limite famille", "65 ans compte famille", "scission du compte", "compte scinde"],
+    motsCles: ["age limite famille", "65 ans compte famille", "scission du compte", "compte scinde", "couple 65 ans", "couples separes", "separation du couple", "a partir de 65 ans"],
     reponse:
-      "Lorsque le titulaire ou son conjoint d'un compte Famille atteint 65 ans, ASOFASO peut lui créer un compte individuel dédié, sans nouveaux frais d'adhésion, pour continuer sa couverture séparément. Cette démarche est effectuée par l'équipe ASOFASO, pas par l'adhérent lui-même.",
+      "Le règlement intérieur (art. 10) prévoit qu'à partir de 65 ans, les couples déjà membres de l'association sont séparés et que chacun cotise 120 €/an, soit 10 €/mois. Concrètement, lorsque le titulaire ou son conjoint d'un compte Famille atteint 65 ans, ASOFASO lui crée un compte individuel dédié, sans nouveaux frais d'adhésion, pour continuer sa couverture séparément. Cette démarche est effectuée par l'équipe ASOFASO, pas par l'adhérent lui-même.",
   },
   {
     id: "adhesion-apres-65-ans",
@@ -272,8 +284,20 @@ export const chatbotFaq: EntreeFaq[] = [
       "age maximum pour adherer",
       "adherer 65",
       "65 ans adherer",
+      "age maximum",
+      "age limite pour adherer",
+      "plus de 64 ans",
+      "plus de 65 ans",
+      "66 ans",
+      "67 ans",
+      "68 ans",
+      "69 ans",
+      "70 ans",
+      "75 ans",
+      "80 ans",
     ],
-    reponse: `Oui, il n'y a pas d'âge maximum pour adhérer. Pour un nouvel adhérent à partir de 65 ans, l'aide complémentaire de La Voie Éternelle après 3 ans d'ancienneté est de ${euros(laVoieEternelle.aideConditionneeTroisAnsAnciennete.souscriptionAPartirDe65AnsEur)} (au lieu de ${euros(laVoieEternelle.aideConditionneeTroisAnsAnciennete.souscriptionAvant65AnsEur)} avant 65 ans) ; les frais et délais de carence exacts applicables à votre cas sont à confirmer avec l'équipe ASOFASO.`,
+    reponse:
+      "Non. Selon les statuts (art. 6) et le règlement intérieur (art. 2), l'adhésion est ouverte aux personnes âgées de 18 ans au moins et de 64 ans au plus. Les frais d'adhésion sont de 120 € de 18 à 59 ans et de 800 € de 60 à 64 ans. Pour toute question sur votre situation, contactez directement l'équipe ASOFASO.",
   },
   {
     id: "changement-formule",
@@ -284,8 +308,26 @@ export const chatbotFaq: EntreeFaq[] = [
   {
     id: "dirigeants",
     question: "Qui sont les dirigeants de l'association ?",
-    motsCles: ["dirigeants", "bureau", "president", "qui dirige", "instances dirigeantes", "qui gere l association"],
-    reponse: "La composition du bureau (président, trésorier, secrétaire…) est présentée sur la page « Le Bureau » du site.",
+    motsCles: [
+      "dirigeants",
+      "bureau",
+      "bureau executif",
+      "president",
+      "vice president",
+      "tresorier",
+      "secretaire general",
+      "charge de projets",
+      "qui dirige",
+      "instances dirigeantes",
+      "qui gere l association",
+      "mandat",
+      "duree du mandat",
+      "election du bureau",
+      "role du president",
+      "role du tresorier",
+    ],
+    reponse:
+      "Le bureau exécutif est l'organe d'administration de l'association. Il compte six membres élus en assemblée générale pour un mandat de 3 ans renouvelable : président(e), vice-président(e), trésorier(e) général(e), trésorier(e) général(e) adjoint(e), chargé(e) de projets et secrétaire général(e). Ses décisions sont prises à la majorité des deux tiers. Le (la) président(e) assure la direction générale et ordonnance les opérations financières ; le (la) trésorier(e) encaisse les droits d'adhésion et cotisations et présente le bilan financier annuel ; le (la) secrétaire général(e) gère l'administration, les procès-verbaux et les archives et est le porte-parole de l'association. La composition actuelle est sur la page « Le Bureau ».",
   },
   {
     id: "moyens-paiement",
@@ -299,5 +341,243 @@ export const chatbotFaq: EntreeFaq[] = [
     question: "Où voir vos actualités et réalisations ?",
     motsCles: ["actualites", "nouvelles de l association", "realisations", "projets finances", "actions menees"],
     reponse: "Nos dernières actualités et les projets que nous avons financés sont présentés sur les pages « Actualités » et « Nos actions » du site.",
+  },
+  {
+    id: "statuts-reglement",
+    question: "Où consulter les statuts et le règlement intérieur ?",
+    motsCles: [
+      "statuts",
+      "statut",
+      "reglement interieur",
+      "reglement",
+      "textes officiels",
+      "loi 1901",
+      "association loi 1901",
+      "telecharger les statuts",
+      "lire les statuts",
+      "regles de l association",
+      "documents officiels",
+    ],
+    reponse: `ASOFASO est une association à but non lucratif régie par la loi du 1er juillet 1901. Ses statuts et son règlement intérieur ont été adoptés en assemblée générale à ${DATE_TEXTES}. ${PAGE_TEXTES}`,
+  },
+  {
+    id: "types-de-membres",
+    question: "Quels sont les différents types de membres ?",
+    motsCles: [
+      "types de membres",
+      "membre fondateur",
+      "membres fondateurs",
+      "membre actif",
+      "membres actifs",
+      "membre d honneur",
+      "membres d honneur",
+      "sympathisant",
+      "sympathisants",
+      "composition de l association",
+    ],
+    reponse:
+      "Selon les statuts (art. 7), l'association se compose de membres fondateurs (personnes ayant investi moralement, financièrement ou matériellement dans sa création), de membres actifs (personnes adhérant aux statuts et versant la cotisation fixée par l'assemblée générale) et de membres sympathisants ou d'honneur (personnes qui s'intéressent à l'objet de l'association et souhaitent concourir à ses buts).",
+  },
+  {
+    id: "exclusion-impayes",
+    question: "Que se passe-t-il si je ne paie pas ma cotisation ?",
+    motsCles: [
+      "exclusion",
+      "exclu",
+      "exclue",
+      "radiation",
+      "radie",
+      "radiee",
+      "impaye",
+      "impayes",
+      "retard de cotisation",
+      "retard de paiement",
+      "cotisation en retard",
+      "ne pas payer",
+      "pas paye",
+      "oublie de payer",
+      "perte de la qualite de membre",
+      "perd sa qualite de membre",
+      "3 mois",
+      "trois mois",
+    ],
+    reponse:
+      "Le non-paiement des cotisations pendant plus de trois mois entraîne la perte de la qualité de membre (statuts, art. 8) : exclusion de l'association et résiliation du contrat d'assurance obsèques/rapatriement (règlement intérieur, art. 15). Une exclusion pour motif grave peut aussi être prononcée par le bureau exécutif après convocation de l'assemblée générale, le membre ayant été entendu au préalable ; la décision est sans appel et ne donne droit à aucune revendication sur les cotisations déjà versées. En cas de difficulté, contactez le trésorier avant d'atteindre ce délai.",
+  },
+  {
+    id: "obligations-adherent",
+    question: "Quelles sont les obligations d'un adhérent ?",
+    motsCles: [
+      "obligations",
+      "obligation",
+      "devoirs",
+      "devoir",
+      "engagements",
+      "presence aux reunions",
+      "assiduite",
+      "reunions obligatoires",
+      "que dois je respecter",
+    ],
+    reponse:
+      "Le règlement intérieur (art. 15) exige des adhérents le respect des statuts et du règlement intérieur, la présence assidue aux réunions et le paiement régulier des cotisations. Les propos injurieux, les discussions politiques ou religieuses, les propos discourtois ou semant la discorde, et les discriminations régionalistes ou ethniques sont formellement interdits (art. 16).",
+  },
+  {
+    id: "sanctions",
+    question: "Quelles sanctions sont prévues ?",
+    motsCles: [
+      "sanction",
+      "sanctions",
+      "amende",
+      "amendes",
+      "blame",
+      "avertissement",
+      "absence injustifiee",
+      "retard a une reunion",
+      "absence a une reunion",
+      "penalite",
+      "penalites",
+    ],
+    reponse:
+      "Le règlement intérieur (art. 17) prévoit, pour les membres défaillants : l'avertissement et le blâme donnés par l'Assemblée Générale, la suspension du bénéfice de toute contribution, assistance et aide de l'association, puis la radiation pure et simple en cas de récidive. Tout retard injustifié à une réunion est passible d'une amende de 5 €, et toute absence injustifiée de 10 €. Des poursuites judiciaires restent possibles selon la gravité de la faute.",
+  },
+  {
+    id: "remboursement-cotisations",
+    question: "Les cotisations sont-elles remboursables ?",
+    motsCles: [
+      "remboursement",
+      "rembourse",
+      "rembourser",
+      "remboursable",
+      "recuperer mes cotisations",
+      "recuperer mon argent",
+      "rendre les cotisations",
+    ],
+    reponse:
+      "Non. La démission ou le décès d'un adhérent ne donne lieu à aucun remboursement de ses cotisations (règlement intérieur, art. 17), et une exclusion ne peut donner lieu à aucune revendication sur les cotisations déjà acquittées (statuts, art. 8).",
+  },
+  {
+    id: "assemblee-generale",
+    question: "Comment fonctionne l'assemblée générale ?",
+    motsCles: [
+      "assemblee generale",
+      "assemblee",
+      "assemblees",
+      "ag",
+      "vote",
+      "votes",
+      "majorite",
+      "convocation",
+      "ordre du jour",
+      "proces verbal",
+      "quand a lieu l assemblee",
+    ],
+    reponse:
+      "L'assemblée générale est l'instance suprême de l'association ; elle réunit tous les membres sur convocation du (de la) président(e), envoyée au moins 15 jours avant (entre 15 et 30 jours selon le règlement intérieur). Elle élit le bureau exécutif, entérine les nouvelles adhésions, fixe les cotisations, approuve les rapports financiers, adopte ou modifie les statuts et le règlement intérieur et prend les mesures disciplinaires. Ses décisions sont prises à la majorité simple ; l'admission ou l'exclusion d'un membre, la modification des textes et la dissolution exigent la majorité des deux tiers. Une assemblée extraordinaire peut être demandée par tout membre auprès du bureau exécutif. Les adhérents connectés voient les prochaines assemblées dans leur espace membres.",
+  },
+  {
+    id: "modifier-statuts",
+    question: "Comment proposer une modification des statuts ou du règlement ?",
+    motsCles: [
+      "modifier les statuts",
+      "modification des statuts",
+      "modifier le reglement",
+      "proposer une modification",
+      "proposer une regle",
+      "nouvelle disposition",
+      "suggestion de regle",
+    ],
+    reponse:
+      "Seule l'Assemblée Générale peut modifier les statuts et le règlement intérieur, à la majorité des deux tiers des membres, sur proposition du bureau exécutif (statuts, art. 17). Toute suggestion de nouvelle disposition doit faire l'objet d'une proposition écrite adressée au bureau exécutif en vue de son adoption en Assemblée Générale (règlement intérieur, art. 18).",
+  },
+  {
+    id: "dissolution",
+    question: "Que se passe-t-il en cas de dissolution de l'association ?",
+    motsCles: ["dissolution", "dissoudre", "liquidation", "fin de l association", "fermeture de l association"],
+    reponse:
+      "La durée de vie de l'association est illimitée. Sa dissolution relève de la seule compétence de l'Assemblée Générale, à la majorité des deux tiers des voix et après épuisement de toutes les voies de recours (médiation). En cas de dissolution, les biens sont dévolus à une association caritative ou au service chargé de l'action sociale, pour des actions de bienfaisance au profit des couches sociales défavorisées (règlement intérieur, art. 19 et 20).",
+  },
+  {
+    id: "rites-religieux",
+    question: "L'accompagnement dépend-il de la religion du défunt ?",
+    motsCles: [
+      "religion",
+      "religieux",
+      "religieuse",
+      "musulman",
+      "musulmane",
+      "chretien",
+      "chretienne",
+      "confession",
+      "rite",
+      "rites",
+      "rites funeraires",
+      "rites musulmans",
+      "rite musulman",
+      "selon les rites",
+      "ceremonie religieuse",
+      "obseques musulmanes",
+      "obseques religieuses",
+      "toutes les religions",
+    ],
+    reponse:
+      "ASOFASO accompagne ses adhérents et leurs familles en cas de décès sans distinction d'origine ou de religion (règlement intérieur, art. 5) : assistance administrative, participation au rapatriement, soutien matériel ou financier, condoléances et accompagnement de la famille. Lorsque le défunt est de confession musulmane, l'accompagnement peut inclure, selon les possibilités de l'association, une assistance dans l'organisation des obsèques selon les rites funéraires musulmans. Pour une autre confession, la famille reçoit le même soutien humain, administratif, logistique et financier ; les rites religieux restent sous la responsabilité de la famille et des représentants de son culte. Aucun membre ne peut être contraint de participer à une cérémonie religieuse contraire à ses convictions.",
+  },
+  {
+    id: "neutralite",
+    question: "L'association est-elle neutre sur le plan politique et religieux ?",
+    motsCles: [
+      "politique",
+      "discussion politique",
+      "discrimination",
+      "discriminations",
+      "ethnie",
+      "ethnique",
+      "regionaliste",
+      "neutralite",
+      "neutre",
+      "propos injurieux",
+      "toutes origines",
+    ],
+    reponse:
+      "Oui. ASOFASO est une association à caractère social et à but non lucratif qui interdit toute discussion religieuse ou politique, ainsi que toute discrimination ethnique ou régionaliste (préambule et art. 16 du règlement intérieur). Elle accompagne ses adhérents sans distinction d'origine ou de religion.",
+  },
+  {
+    id: "demarches-deces",
+    question: "Qui s'occupe des démarches en cas de décès ?",
+    motsCles: [
+      "demarches",
+      "demarches administratives",
+      "formalites",
+      "qui s occupe des demarches",
+      "accompagnement deces",
+      "aide administrative",
+      "organisation des obseques",
+    ],
+    reponse: `En cas de décès d'un adhérent, l'association se charge de toutes les démarches administratives en vue des obsèques ou du rapatriement (règlement intérieur, art. 4). Prévenez d'abord la cellule de veille, active ${asofaso.celluleDeVeille.disponibilite} : ${asofaso.celluleDeVeille.contacts.map((c) => `${c.nom} (${c.telAffiche})`).join(" · ")}.`,
+  },
+  {
+    id: "gestion-des-fonds",
+    question: "Comment les fonds de l'association sont-ils gérés ?",
+    motsCles: [
+      "gestion des fonds",
+      "double signature",
+      "compte bancaire",
+      "transparence",
+      "utilisation des cotisations",
+      "a quoi servent les cotisations",
+      "ou va l argent",
+      "depenses de l association",
+      "bilan financier",
+      "comptes de l association",
+    ],
+    reponse:
+      "Les fonds d'ASOFASO sont domiciliés sur un compte bancaire au nom de l'association et décaissés à la double signature du (de la) président(e) et du (de la) trésorier(e) (règlement intérieur, art. 12). Les dépenses comprennent trois volets : le fonctionnement, l'assistance (contrat d'assurance et aides humanitaires aux familles endeuillées) et les aides sociales (actions en faveur des populations défavorisées) (art. 14). Le (la) trésorier(e) présente le bilan financier annuel à l'assemblée générale, qui approuve les rapports financiers du bureau.",
+  },
+  {
+    id: "ressources-association",
+    question: "D'où viennent les ressources de l'association ?",
+    motsCles: ["ressources", "ressources de l association", "financement", "comment est financee", "subventions", "carte de membre"],
+    reponse:
+      "Les ressources d'ASOFASO proviennent des droits d'adhésion et des cotisations de ses membres (fixées à 10 € par mois), des souscriptions volontaires, des subventions, des dons et legs, et des autres moyens de financement légaux comme la carte de membre ou les recettes de manifestations (statuts, art. 16 ; règlement intérieur, art. 9). En cas d'insuffisance de ressources, l'association peut recourir à des souscriptions volontaires des adhérents.",
   },
 ];

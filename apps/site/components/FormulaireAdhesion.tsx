@@ -109,7 +109,7 @@ export function FormulaireAdhesion() {
       <div className="space-y-2.5 pt-1">
         <label className="flex items-start gap-2.5 text-xs sm:text-sm text-brand-text cursor-pointer">
           <input type="checkbox" checked={majeur} onChange={(e) => setMajeur(e.target.checked)} className="mt-1 rounded border-brand-cream text-brand-deep focus:ring-brand-secondary" />
-          <span>Je certifie être âgé(e) d&apos;au moins 18 ans et jouir de mes droits civiques.</span>
+          <span>Je certifie être âgé(e) de 18 à 64 ans et jouir de mes droits civiques.</span>
         </label>
         <label className="flex items-start gap-2.5 text-xs sm:text-sm text-brand-text cursor-pointer">
           <input type="checkbox" checked={accepteStatuts} onChange={(e) => setAccepteStatuts(e.target.checked)} className="mt-1 rounded border-brand-cream text-brand-deep focus:ring-brand-secondary" />

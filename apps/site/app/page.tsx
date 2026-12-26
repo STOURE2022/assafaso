@@ -232,7 +232,7 @@ export default async function Accueil() {
                   Rejoignez l&apos;association ou soutenez nos actions solidaires.
                 </h2>
                 <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl">
-                  L&apos;adhésion est libre et volontaire pour toute personne majeure acceptant les statuts. Vous pouvez
+                  L&apos;adhésion est libre et volontaire pour toute personne âgée de 18 à 64 ans acceptant les statuts. Vous pouvez
                   également soutenir l&apos;association par cotisation, don, legs ou souscription volontaire.
                 </p>
               </div>
