@@ -1,0 +1,165 @@
+/*
+ * Espace adhérent (refonte « simple comme un téléphone ») : palette propre à
+ * l'espace (verte et or, comme le site public) et effets « qui brillent »
+ * réservés à ce qui ne doit pas être raté — la prochaine réunion, les messages
+ * non lus. Tout est coupé si l'appareil demande moins d'animations.
+ */
+.ea {
+  --ea-encre: #26352f;
+  --ea-encre-2: #5c6c63;
+  --ea-encre-3: #8a968e;
+  --ea-vert: #145c42;
+  --ea-vert-fonce: #0e4430;
+  --ea-vert-pale: #e6f0ea;
+  --ea-fond: #eeede5;
+  --ea-ligne: #c9d3c6;
+  --ea-ligne-2: #c3cfc0;
+  --ea-or: #c9a45c;
+  --ea-or-encre: #7a5a17;
+  --ea-or-pale: #fbf3df;
+  --ea-rouge: #b9382f;
+  --ea-rouge-pale: #fbe9e7;
+  --ea-orange: #c8701a;
+  --ea-bleu: #1e5fa8;
+  --ea-bleu-pale: #e6eef9;
+  --ea-blanc: #ffffff;
+  color-scheme: light;
+  background: var(--ea-fond);
+  color: var(--ea-encre);
+}
+
+/* Dans @layer base, sinon cette règle hors layer gagnerait sur les
+   utilitaires Tailwind (text-[...]) et un lien stylé en bouton blanc
+   hériterait du blanc de sa carte : texte invisible. */
+@layer base {
+  .ea a {
+    color: inherit;
+  }
+}
+
+/* Halo or qui pulse + éclat lumineux qui traverse (carte réunion, tuile Messages non lus) */
+@keyframes ea-halo-or {
+  0%,
+  100% {
+    box-shadow:
+      0 14px 28px -14px rgba(22, 36, 29, 0.6),
+      0 0 0 0 rgba(201, 164, 92, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 14px 28px -14px rgba(22, 36, 29, 0.6),
+      0 0 0 8px rgba(201, 164, 92, 0);
+  }
+}
+
+@keyframes ea-eclat {
+  0% {
+    left: -60%;
+  }
+  45%,
+  100% {
+    left: 130%;
+  }
+}
+
+@keyframes ea-bat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes ea-sonne {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  65% {
+    transform: rotate(14deg);
+  }
+  70% {
+    transform: rotate(-12deg);
+  }
+  75% {
+    transform: rotate(10deg);
+  }
+  80% {
+    transform: rotate(-8deg);
+  }
+  85% {
+    transform: rotate(4deg);
+  }
+}
+
+.ea-brille {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--ea-or) !important;
+  background: linear-gradient(135deg, #fffbef, #ffffff 60%) !important;
+  animation: ea-halo-or 2.4s ease-in-out infinite;
+}
+
+.ea-brille::before {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  width: 45%;
+  left: -60%;
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 236, 180, 0.95) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: skewX(-18deg);
+  animation: ea-eclat 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.ea-bat {
+  animation: ea-bat 1.2s ease-in-out infinite;
+}
+
+.ea-cloche-alerte {
+  border-color: var(--ea-or) !important;
+  background: var(--ea-or-pale) !important;
+  color: var(--ea-or-encre) !important;
+  animation: ea-halo-or 2.4s ease-in-out infinite;
+}
+
+.ea-cloche-alerte svg {
+  animation: ea-sonne 2.4s ease-in-out infinite;
+  transform-origin: 50% 15%;
+}
+
+/* Ruban « À venir » dans le coin de la carte réunion */
+.ea-ruban {
+  position: absolute;
+  top: 0.6rem;
+  right: -1.8rem;
+  transform: rotate(35deg);
+  background: var(--ea-or);
+  color: #3f2e07;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.15rem 2.2rem;
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+/* Barre du bas : espace pour l'encoche des téléphones */
+.ea-nav {
+  padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ea-brille,
+  .ea-brille::before,
+  .ea-bat,
+  .ea-cloche-alerte,
+  .ea-cloche-alerte svg {
+    animation: none;
+  }
+}

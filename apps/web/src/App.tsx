@@ -28,8 +28,14 @@ import { InstallBanner } from "./components/InstallBanner";
 import { MiseAJourBanner } from "./components/MiseAJourBanner";
 import { ConnexionAdherent } from "./pages/ConnexionAdherent";
 import { CreerAccesAdherent } from "./pages/CreerAccesAdherent";
-import { TableauDeBordAdherent } from "./pages/TableauDeBordAdherent";
-import { MessagesAdherent } from "./pages/MessagesAdherent";
+import { EspaceAdherent } from "./pages/adherent/EspaceAdherent";
+import { Accueil as AccueilAdherent } from "./pages/adherent/Accueil";
+import { Payer } from "./pages/adherent/Payer";
+import { MesPaiements } from "./pages/adherent/MesPaiements";
+import { Famille, AjouterPersonne } from "./pages/adherent/Famille";
+import { Papiers } from "./pages/adherent/Papiers";
+import { Moi } from "./pages/adherent/Moi";
+import { Messages as MessagesAdherent } from "./pages/adherent/Messages";
 import { ComptesAdherents } from "./pages/ComptesAdherents";
 import { DossiersDeces } from "./pages/DossiersDeces";
 import { DetailDossierDeces } from "./pages/DetailDossierDeces";
@@ -78,20 +84,18 @@ export function App() {
       />
       <Route
         path="/espace-adherent"
-        element={
-          compteMembre ? (
-            <TableauDeBordAdherent onDeconnexion={deconnexionMembre} />
-          ) : (
-            <Navigate to="/espace-adherent/connexion" replace />
-          )
-        }
-      />
-      <Route
-        path="/espace-adherent/messages"
-        element={
-          compteMembre ? <MessagesAdherent onDeconnexion={deconnexionMembre} /> : <Navigate to="/espace-adherent/connexion" replace />
-        }
-      />
+        element={compteMembre ? <EspaceAdherent onDeconnexion={deconnexionMembre} /> : <Navigate to="/espace-adherent/connexion" replace />}
+      >
+        <Route index element={<AccueilAdherent />} />
+        <Route path="payer" element={<Payer />} />
+        <Route path="paiements" element={<MesPaiements />} />
+        <Route path="famille" element={<Famille />} />
+        <Route path="famille/ajouter" element={<AjouterPersonne />} />
+        <Route path="papiers" element={<Papiers />} />
+        <Route path="moi" element={<Moi />} />
+        <Route path="messages" element={<MessagesAdherent />} />
+        <Route path="*" element={<Navigate to="/espace-adherent" replace />} />
+      </Route>
       <Route
         path="/espace-adherent/installer"
         element={<InstallerApplication retourVers="/espace-adherent" retourLibelle="Espace adhérent" />}
