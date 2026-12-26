@@ -187,7 +187,6 @@ export default async function AdhesionEtGaranties() {
                 avant l&apos;âge de 65 ans ; {euros(laVoieEternelle.aideConditionneeTroisAnsAnciennete.souscriptionAPartirDe65AnsEur)}{" "}
                 pour une souscription à partir de 65 ans.
               </p>
-              <p className="text-xs text-brand-text/80 italic">{laVoieEternelle.aideConditionneeTroisAnsAnciennete.note65Ans}</p>
               <p className="text-xs text-brand-text/90 bg-[#FCF2C7] rounded-lg px-3 py-2 border border-brand-gold/30 inline-block">
                 N.B. : {laVoieEternelle.aideConditionneeTroisAnsAnciennete.exclusion}
               </p>
@@ -204,7 +203,7 @@ export default async function AdhesionEtGaranties() {
                     <thead>
                       <tr className="text-brand-deep font-heading text-xs uppercase tracking-wider">
                         <th className="px-5 py-3 bg-brand-beige" colSpan={2}>{ligne.formule}</th>
-                        <th className="px-5 py-3 bg-[#FDE8CC]" colSpan={2}>La Voie Éternelle</th>
+                        <th className="px-5 py-3 bg-[#FDE8CC]" colSpan={2}>La Voie Éternelle (à partir de 3 ans d&apos;ancienneté)</th>
                         <th className="px-5 py-3 bg-[#D9ECF7]">&nbsp;</th>
                       </tr>
                       <tr className="text-brand-deep font-heading text-xs uppercase tracking-wider">
@@ -212,7 +211,7 @@ export default async function AdhesionEtGaranties() {
                         <th className="px-5 py-3 bg-[#FDE8CC]">Plafond billet</th>
                         <th className="px-5 py-3 bg-[#FDE8CC]">Aide aux familles</th>
                         <th className="px-5 py-3 bg-[#FDE8CC]">Assistance financière (décès pays d&apos;origine)</th>
-                        <th className="px-5 py-3 bg-[#D9ECF7]">ASOFASO — toute situation</th>
+                        <th className="px-5 py-3 bg-[#D9ECF7]">ASOFASO — toute situation (à partir de 6 mois d&apos;ancienneté)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-cream">

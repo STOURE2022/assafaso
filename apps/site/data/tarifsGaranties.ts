@@ -66,7 +66,6 @@ export const tarifsGaranties = {
     aideConditionneeTroisAnsAnciennete: {
       souscriptionAvant65AnsEur: 1000,
       souscriptionAPartirDe65AnsEur: 500,
-      note65Ans: "Concerne les adhérents ayant souscrit avant le 01/11/2026 (mention reprise telle quelle du document source).",
       exclusion: "Les défunts de moins de 13 ans ne peuvent pas bénéficier de cette aide.",
     },
   },
@@ -109,9 +108,14 @@ export const tarifsGaranties = {
    */
   calendrierDeduit: [
     {
-      periode: "0 à 6 mois d'adhésion (délai de carence)",
+      periode: "Moins de 6 mois d'adhésion",
       intervenant: "ASOFASO",
-      detail: "Inhumation en France (4 000 €) + rapatriement du corps (4 000 €) + aide aux familles sans condition (1 000 €).",
+      detail: "Inhumation en France (4 000 €) ou rapatriement du corps (4 000 €).",
+    },
+    {
+      periode: "Après 6 mois d'adhésion",
+      intervenant: "ASOFASO",
+      detail: "Inhumation en France (4 000 €) ou rapatriement du corps (4 000 €) et aide financière aux familles (1 000 €).",
     },
     {
       periode: "Après le délai de carence de 190 jours",
