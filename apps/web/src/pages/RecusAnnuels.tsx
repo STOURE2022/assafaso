@@ -23,6 +23,11 @@ function euros(centimes: number): string {
 }
 
 const ANNEE_COURANTE = new Date().getFullYear();
+// Large marge arrière (génération manuelle exceptionnelle des reçus annuels
+// des années passées, depuis la création de l'association) : sans effet pour
+// les années antérieures à l'existence d'un compte, qui n'auront simplement
+// aucun compte éligible à générer.
+const ANNEES_SELECTIONNABLES = Array.from({ length: 18 }, (_, i) => ANNEE_COURANTE + 1 - i);
 
 export function RecusAnnuels({ utilisateur }: { utilisateur: Utilisateur }) {
   const [annee, setAnnee] = useState(ANNEE_COURANTE);
@@ -127,7 +132,7 @@ export function RecusAnnuels({ utilisateur }: { utilisateur: Utilisateur }) {
               onChange={(e) => setAnnee(Number(e.target.value))}
               className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
             >
-              {[ANNEE_COURANTE + 1, ANNEE_COURANTE, ANNEE_COURANTE - 1, ANNEE_COURANTE - 2].map((a) => (
+              {ANNEES_SELECTIONNABLES.map((a) => (
                 <option key={a} value={a}>
                   {a}
                 </option>
