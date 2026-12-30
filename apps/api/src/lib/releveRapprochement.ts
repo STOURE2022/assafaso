@@ -23,6 +23,16 @@ function normaliser(texte: string): string {
     .toUpperCase();
 }
 
+/**
+ * Un N° de compte (toujours 6 chiffres, 100000-999999 — voir comptes.ts) doit
+ * apparaître isolé dans le libellé, jamais comme simple sous-chaîne : sinon un
+ * IBAN ou une référence bancaire plus longue contenant par coïncidence ces 6
+ * chiffres consécutifs déclencherait un faux rapprochement.
+ */
+function contientNumeroIsole(libelleNorm: string, numero: number): boolean {
+  return new RegExp(`(?<!\\d)${numero}(?!\\d)`).test(libelleNorm);
+}
+
 export interface CandidatCompte {
   numero: number;
   nomPayeur: string;
@@ -48,7 +58,7 @@ export function calculerSuggestion(
 
   for (const compte of comptesActifs) {
     let score = 0;
-    if (libelleNorm.includes(String(compte.numero))) score += 60;
+    if (contientNumeroIsole(libelleNorm, compte.numero)) score += 60;
 
     const nomNorm = normaliser(compte.nomPayeur);
     const prenomsNorm = normaliser(compte.prenomsPayeur);
