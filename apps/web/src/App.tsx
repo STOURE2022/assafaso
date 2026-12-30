@@ -305,7 +305,7 @@ export function App() {
           />
           <Route
             path="releves-bancaires/:id"
-            element={["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role) ? <DetailReleve /> : <Navigate to="/" replace />}
+            element={["Administrateur", "Tresorier", "Comptable"].includes(utilisateur.role) ? <DetailReleve utilisateur={utilisateur} /> : <Navigate to="/" replace />}
           />
           <Route
             path="messages-groupes"

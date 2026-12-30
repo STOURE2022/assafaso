@@ -290,4 +290,19 @@ relevesRouter.post("/lignes/:id/ignorer", exigerEcriture, async (c) => {
   return c.json({ ok: true });
 });
 
+relevesRouter.post("/lignes/:id/reactiver", exigerEcriture, async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+
+  const db = createDb(c.env.DB);
+  const ligne = (await db.select().from(relevesLignes).where(eq(relevesLignes.id, id)).limit(1))[0];
+  if (!ligne) return c.json({ erreur: "Ligne introuvable." }, 404);
+  if (ligne.statut !== "Ignoree") return c.json({ erreur: "Cette ligne n'est pas ignorée." }, 409);
+
+  await db.update(relevesLignes).set({ statut: "NonRapprochee" }).where(eq(relevesLignes.id, id));
+  await consignerAudit(c.env.DB, { utilisateurId: utilisateur.id, action: "releve_ligne.reactiver", cible: `releve_ligne:${id}` });
+
+  return c.json({ ok: true });
+});
+
 export default relevesRouter;
