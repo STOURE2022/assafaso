@@ -79,6 +79,20 @@ export function DependantsEligibilite({ utilisateur }: { utilisateur: Utilisateu
     }
   }
 
+  async function annulerSursis(id: number) {
+    if (!confirm("Annuler ce sursis ? Le dossier repassera en « non éligible, décision requise ».")) return;
+    setEnCours(id);
+    setErreur(null);
+    try {
+      await api(`/dependants/${id}/annuler-sursis`, { method: "POST" });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur.");
+    } finally {
+      setEnCours(null);
+    }
+  }
+
   async function regulariser(id: number) {
     setEnCours(id);
     setErreur(null);
@@ -143,6 +157,7 @@ export function DependantsEligibilite({ utilisateur }: { utilisateur: Utilisateu
             {resultats?.map((l) => {
               const b = badgeEtat(l);
               const enAttenteDecision = l.statutEligibiliteDependant === "NonEligible" || l.sursisExpire;
+              const sursisActif = l.statutEligibiliteDependant === "SursisAccorde" && !l.sursisExpire;
               return (
                 <tr key={l.id}>
                   <td className="py-2.5 px-3 border-b border-[var(--color-border)] font-semibold">
@@ -160,6 +175,15 @@ export function DependantsEligibilite({ utilisateur }: { utilisateur: Utilisateu
                     <Badge statut={b.statut}>{b.texte}</Badge>
                   </td>
                   <td className="py-2.5 px-3 border-b border-[var(--color-border)] text-right">
+                    {peutDecider && sursisActif && (
+                      <button
+                        onClick={() => annulerSursis(l.id)}
+                        disabled={enCours === l.id}
+                        className="text-xs font-bold text-[var(--color-danger)] bg-transparent border-none cursor-pointer px-2"
+                      >
+                        Annuler le sursis
+                      </button>
+                    )}
                     {peutDecider && enAttenteDecision && exclusionOuverte !== l.id && (
                       <div className="flex gap-1.5 justify-end flex-wrap">
                         {!l.sursisUtilise && (

@@ -143,6 +143,35 @@ dependantsRouter.post("/:id/sursis", exigerEcriture, async (c) => {
   return c.json({ ok: true, sursisJusquau });
 });
 
+dependantsRouter.post("/:id/annuler-sursis", exigerEcriture, async (c) => {
+  const utilisateur = c.get("utilisateur")!;
+  const id = Number(c.req.param("id"));
+  const db = createDb(c.env.DB);
+
+  const personne = await chargerPersonne(db, id);
+  if (!personne) return c.json({ erreur: "Personne introuvable." }, 404);
+  if (personne.statutEligibiliteDependant !== "SursisAccorde") {
+    return c.json({ erreur: "Aucun sursis en cours pour cette personne." }, 400);
+  }
+
+  // Remet le dossier en attente de décision, comme si le sursis n'avait
+  // jamais été accordé (sursisUtilise remis à false pour permettre d'en
+  // accorder un vrai par la suite si besoin).
+  await db
+    .update(personnesTable)
+    .set({ statutEligibiliteDependant: "NonEligible", sursisJusquau: null, sursisUtilise: false })
+    .where(eq(personnesTable.id, id));
+
+  await consignerAudit(c.env.DB, {
+    utilisateurId: utilisateur.id,
+    action: "dependant.annuler_sursis",
+    cible: `personne:${id}`,
+    details: { compteNumero: personne.compteNumero },
+  });
+
+  return c.json({ ok: true });
+});
+
 dependantsRouter.post("/:id/regulariser", exigerEcriture, async (c) => {
   const utilisateur = c.get("utilisateur")!;
   const id = Number(c.req.param("id"));
