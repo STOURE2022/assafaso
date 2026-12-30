@@ -1,8 +1,11 @@
 /**
- * Analyse d'un relevé bancaire CSV côté navigateur (section 5.5) — ménage le
- * CPU du Worker. Tolère les exports français usuels : séparateur « ; » ou
- * « , », montants avec virgule décimale et espaces milliers, dates
- * JJ/MM/AAAA ou AAAA-MM-JJ, colonnes Débit/Crédit séparées ou un seul Montant.
+ * Analyse d'un relevé bancaire côté navigateur (section 5.5) — ménage le CPU
+ * du Worker. Tolère les exports français usuels : CSV (séparateur « ; » ou
+ * « , ») ou Excel (.xlsx/.xls), montants avec virgule décimale et espaces
+ * milliers, dates JJ/MM/AAAA ou AAAA-MM-JJ, colonnes Débit/Crédit séparées ou
+ * un seul Montant, et une éventuelle ligne de titre avant les en-têtes
+ * (ex. « Liste des opérations du compte entre le ... et le ... », vu chez
+ * certaines banques qui ne mettent pas les en-têtes en première ligne).
  */
 
 export interface LigneReleveParsee {
@@ -23,6 +26,12 @@ export interface ResultatParsing {
   erreurs: string[];
 }
 
+const EXTENSIONS_EXCEL = [".xlsx", ".xls"];
+
+function estFichierExcel(fichier: File): boolean {
+  return EXTENSIONS_EXCEL.some((ext) => fichier.name.toLowerCase().endsWith(ext)) || fichier.type.includes("spreadsheet") || fichier.type === "application/vnd.ms-excel";
+}
+
 /**
  * `File.text()` décode toujours en UTF-8, mais les exports CSV des banques
  * françaises sont très souvent en Windows-1252/Latin-1 (jamais en UTF-8) —
@@ -31,7 +40,7 @@ export interface ResultatParsing {
  * on ne retombe sur Windows-1252 — qui accepte n'importe quel octet, jamais
  * d'échec — que si le fichier n'est justement pas de l'UTF-8 valide.
  */
-export async function lireTexteReleve(fichier: File): Promise<string> {
+async function lireTexteReleve(fichier: File): Promise<string> {
   const octets = new Uint8Array(await fichier.arrayBuffer());
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(octets);
@@ -70,6 +79,25 @@ function analyserLigneCsv(ligne: string, separateur: string): string[] {
   return champs.map((c) => c.trim());
 }
 
+/** Découpe un texte CSV brut en lignes de cellules — même représentation qu'une feuille Excel (tableau de tableaux de texte). */
+function lignesDepuisCsv(texteFichier: string): string[][] {
+  const lignesBrutes = texteFichier.split(/\r\n|\n|\r/).filter((l) => l.trim().length > 0);
+  if (lignesBrutes.length === 0) return [];
+  const separateur = detecterSeparateur(lignesBrutes[0]!);
+  return lignesBrutes.map((l) => analyserLigneCsv(l, separateur));
+}
+
+/** Découpe un classeur Excel (première feuille) en lignes de cellules, formatées en texte comme un export CSV. */
+async function lignesDepuisExcel(fichier: File): Promise<string[][]> {
+  const XLSX = await import("xlsx");
+  const classeur = XLSX.read(await fichier.arrayBuffer(), { type: "array" });
+  const feuille = classeur.Sheets[classeur.SheetNames[0]!]!;
+  const lignes = XLSX.utils.sheet_to_json<string[]>(feuille, { header: 1, raw: false, defval: "" });
+  return lignes
+    .map((ligne) => ligne.map((cellule) => String(cellule ?? "").trim()))
+    .filter((ligne) => ligne.some((cellule) => cellule.length > 0));
+}
+
 function normaliserEntete(texte: string): string {
   return texte
     .normalize("NFD")
@@ -80,7 +108,7 @@ function normaliserEntete(texte: string): string {
 
 function parserMontant(texte: string): number | null {
   const nettoye = texte
-    .replace(/[€\s ]/g, "")
+    .replace(/[€\s ]/g, "")
     .replace(/\./g, (m, offset, chaine) => (chaine.indexOf(",") > offset ? "" : m)) // point = séparateur de milliers si une virgule suit
     .replace(",", ".");
   if (!nettoye || nettoye === "-") return null;
@@ -121,12 +149,28 @@ async function empreinteDeLigne(date: string, montant: number, libelle: string):
     .join("");
 }
 
-export async function parserReleveCsv(texteFichier: string): Promise<ResultatParsing> {
-  const lignesBrutes = texteFichier.split(/\r\n|\n|\r/).filter((l) => l.trim().length > 0);
-  if (lignesBrutes.length < 2) return { lignes: [], erreurs: ["Fichier vide ou sans en-tête."] };
+// Certains exports bancaires ajoutent une ou deux lignes de titre avant les
+// en-têtes (ex. « Liste des opérations du compte entre le ... »). On cherche
+// la vraie ligne d'en-têtes parmi les premières lignes plutôt que de supposer
+// que c'est systématiquement la ligne 1.
+const MAX_LIGNES_AVANT_ENTETE = 5;
 
-  const separateur = detecterSeparateur(lignesBrutes[0]!);
-  const entetes = analyserLigneCsv(lignesBrutes[0]!, separateur).map(normaliserEntete);
+function trouverLigneEntete(lignes: string[][]): number {
+  for (let i = 0; i < Math.min(MAX_LIGNES_AVANT_ENTETE, lignes.length); i++) {
+    const entetes = lignes[i]!.map(normaliserEntete);
+    const aDate = entetes.some((e) => e.includes("date"));
+    const aLibelle = entetes.some((e) => e.includes("libell") || e.includes("intitul") || e.includes("description"));
+    const aMontant = entetes.some((e) => e === "montant" || e.includes("montant") || e.includes("debit") || e.includes("credit"));
+    if (aDate && aLibelle && aMontant) return i;
+  }
+  return 0; // Par défaut, comme avant : on suppose la première ligne (message d'erreur explicite si elle ne convient pas non plus).
+}
+
+async function construireLignes(toutesLesLignes: string[][]): Promise<ResultatParsing> {
+  if (toutesLesLignes.length < 2) return { lignes: [], erreurs: ["Fichier vide ou sans en-tête."] };
+
+  const indexEntete = trouverLigneEntete(toutesLesLignes);
+  const entetes = toutesLesLignes[indexEntete]!.map(normaliserEntete);
 
   const idxDate = entetes.findIndex((e) => e.includes("date"));
   const idxLibelle = entetes.findIndex((e) => e.includes("libell") || e.includes("intitul") || e.includes("description"));
@@ -145,8 +189,8 @@ export async function parserReleveCsv(texteFichier: string): Promise<ResultatPar
   if (erreurs.length > 0) return { lignes: [], erreurs };
 
   const lignes: LigneReleveParsee[] = [];
-  for (let i = 1; i < lignesBrutes.length; i++) {
-    const champs = analyserLigneCsv(lignesBrutes[i]!, separateur);
+  for (let i = indexEntete + 1; i < toutesLesLignes.length; i++) {
+    const champs = toutesLesLignes[i]!;
     const date = parserDate(champs[idxDate] ?? "");
     const libelle = (champs[idxLibelle] ?? "").trim();
     if (!date || !libelle) continue;
@@ -177,4 +221,15 @@ export async function parserReleveCsv(texteFichier: string): Promise<ResultatPar
 
   if (lignes.length === 0) erreurs.push("Aucune ligne exploitable n'a été trouvée dans le fichier.");
   return { lignes, erreurs };
+}
+
+/** Conservé pour compatibilité : analyse un texte CSV déjà lu (séparateur détecté automatiquement). */
+export async function parserReleveCsv(texteFichier: string): Promise<ResultatParsing> {
+  return construireLignes(lignesDepuisCsv(texteFichier));
+}
+
+/** Point d'entrée unique : lit et analyse un fichier de relevé, CSV ou Excel (.xlsx/.xls). */
+export async function analyserFichierReleve(fichier: File): Promise<ResultatParsing> {
+  if (estFichierExcel(fichier)) return construireLignes(await lignesDepuisExcel(fichier));
+  return construireLignes(lignesDepuisCsv(await lireTexteReleve(fichier)));
 }

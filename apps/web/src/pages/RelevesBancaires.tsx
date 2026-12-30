@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { api, ApiError } from "../lib/api";
-import { lireTexteReleve, parserReleveCsv, type LigneReleveParsee } from "../lib/releveParser";
+import { analyserFichierReleve, type LigneReleveParsee } from "../lib/releveParser";
 import type { Utilisateur } from "../hooks/useSession";
 
 interface Suggestion {
@@ -102,8 +102,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
     setErreur(null);
     setResultatImport(null);
     try {
-      const texte = await lireTexteReleve(fichier);
-      const resultat = await parserReleveCsv(texte);
+      const resultat = await analyserFichierReleve(fichier);
       setApercu({ nomFichier: fichier.name, lignes: resultat.lignes, erreurs: resultat.erreurs });
     } catch {
       setErreur("Impossible de lire ce fichier.");
@@ -185,7 +184,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
       <div>
         <h1 className="text-2xl font-extrabold m-0">Relevés bancaires et rapprochement</h1>
         <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-[600px]">
-          Importez un relevé (CSV) pour rapprocher les virements reçus avec les cotisations. Aucune écriture
+          Importez un relevé (CSV ou Excel) pour rapprocher les virements reçus avec les cotisations. Aucune écriture
           automatique sans validation humaine, sauf si l'Administrateur a explicitement activé le seuil dans
           Paramètres.
         </p>
@@ -203,9 +202,16 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
 
       {peutEcrire && (
         <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col gap-4">
-          <h2 className="text-base font-extrabold m-0">Importer un relevé (CSV)</h2>
+          <h2 className="text-base font-extrabold m-0">Importer un relevé (CSV ou Excel)</h2>
 
-          <input ref={fichierRef} type="file" accept=".csv,text/csv" onChange={choisirFichier} className="sr-only" id="fichier-releve" />
+          <input
+            ref={fichierRef}
+            type="file"
+            accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+            onChange={choisirFichier}
+            className="sr-only"
+            id="fichier-releve"
+          />
           <label
             htmlFor="fichier-releve"
             className="flex items-center gap-3.5 border border-dashed border-[var(--color-border)] rounded-xl px-4 py-4 cursor-pointer hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-2)] transition-colors"
@@ -219,7 +225,7 @@ export function RelevesBancaires({ utilisateur }: { utilisateur: Utilisateur }) 
             </div>
             <div className="min-w-0">
               <div className="text-sm font-bold text-[var(--color-primary)]">
-                {nomFichierChoisi ? "Choisir un autre fichier" : "Choisir un fichier CSV"}
+                {nomFichierChoisi ? "Choisir un autre fichier" : "Choisir un fichier CSV ou Excel"}
               </div>
               <div className="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
                 {nomFichierChoisi ?? "Glissez-déposez ou cliquez pour parcourir vos fichiers"}
