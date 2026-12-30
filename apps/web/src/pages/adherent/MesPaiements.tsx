@@ -15,10 +15,13 @@ const STYLE_CASE: Record<EtatMois, { carte: string; rond: string; mot: string }>
  * couleur + mot », puis les reçus (reçu de l'année en premier, un reçu par
  * paiement) et les déclarations en attente ou refusées.
  */
+const PAGE_RECUS = 6;
+
 export function MesPaiements() {
   const { donnees } = useAdherent();
   const anneeCourante = new Date().getFullYear();
   const [annee, setAnnee] = useState(anneeCourante);
+  const [nombreAffiche, setNombreAffiche] = useState(PAGE_RECUS);
   const grille = useMemo(() => (donnees ? construireGrille(donnees, annee) : []), [donnees, annee]);
   if (!donnees) return null;
 
@@ -79,8 +82,8 @@ export function MesPaiements() {
       </div>
 
       <TitreSection detail="à télécharger">Mes reçus</TitreSection>
-      <div className="flex flex-col gap-2">
-        {donnees.recusAnnuels.map((r) => (
+      {(() => {
+        const lignesRecusAnnuels = donnees.recusAnnuels.map((r) => (
           <Ligne
             key={`annuel-${r.id}`}
             icone="document"
@@ -89,8 +92,8 @@ export function MesPaiements() {
             sous={`${euros(r.montant)} de cotisations versées`}
             droite={<Telecharger href={`/api/membre/recus/${r.id}/pdf`} libelle="PDF" />}
           />
-        ))}
-        {paiements.map((p) => {
+        ));
+        const lignesPaiements = paiements.map((p) => {
           const titre = p.type === "Cotisation" && p.moisConcerne ? libelleMois(p.moisConcerne).replace(/^./, (c) => c.toUpperCase()) : (LIBELLES_TYPE[p.type] ?? p.type);
           const sous = `${LIBELLES_MODE[p.mode] ?? p.mode}${p.type !== "Cotisation" && p.moisConcerne ? ` · ${libelleMois(p.moisConcerne)}` : ""}`;
           if (p.statut === "en_attente_validation") {
@@ -114,13 +117,29 @@ export function MesPaiements() {
               }
             />
           );
-        })}
-        {paiements.length === 0 && donnees.recusAnnuels.length === 0 && (
-          <Carte>
-            <p className="m-0 text-sm text-[var(--ea-encre-2)] text-center py-3">Aucun paiement enregistré pour le moment.</p>
-          </Carte>
-        )}
-      </div>
+        });
+        const toutesLesLignes = [...lignesRecusAnnuels, ...lignesPaiements];
+
+        return (
+          <div className="flex flex-col gap-2">
+            {toutesLesLignes.slice(0, nombreAffiche)}
+            {toutesLesLignes.length === 0 && (
+              <Carte>
+                <p className="m-0 text-sm text-[var(--ea-encre-2)] text-center py-3">Aucun paiement enregistré pour le moment.</p>
+              </Carte>
+            )}
+            {nombreAffiche < toutesLesLignes.length && (
+              <button
+                type="button"
+                onClick={() => setNombreAffiche((n) => n + PAGE_RECUS)}
+                className="rounded-xl border-2 border-[var(--ea-vert)] bg-[var(--ea-vert-pale)] text-[var(--ea-vert)] text-sm font-extrabold px-4 py-2.5 cursor-pointer"
+              >
+                Voir 6 de plus
+              </button>
+            )}
+          </div>
+        );
+      })()}
     </>
   );
 }
