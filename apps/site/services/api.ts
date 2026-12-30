@@ -1,4 +1,4 @@
-import type { Actualite, ContactWhatsapp, DemandeAdhesion, Dirigeant, Mission, Realisation } from "../types/site";
+import type { Actualite, ContactWhatsapp, DemandeAdhesion, Dirigeant, Mission, Realisation, Sadaqa } from "../types/site";
 
 export class ApiError extends Error {
   status: number;
@@ -68,6 +68,11 @@ export async function listerMissions(): Promise<Mission[]> {
 
 export async function listerRealisations(): Promise<Realisation[]> {
   const { resultats } = await api<{ resultats: Realisation[] }>("/realisations");
+  return resultats;
+}
+
+export async function listerSadaqas(): Promise<Sadaqa[]> {
+  const { resultats } = await api<{ resultats: Sadaqa[] }>("/sadaqas");
   return resultats;
 }
 

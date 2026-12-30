@@ -915,6 +915,26 @@ export const realisations = sqliteTable(
   (t) => [index("idx_realisations_ordre").on(t.ordreAffichage)]
 );
 
+/**
+ * Sadaqas (œuvres caritatives) affichées sur la page "Nos sadaqas". Le titre
+ * reste la donnée de référence ; photo et lien "En savoir plus" sont
+ * facultatifs et modifiables depuis le dashboard admin. Sans photo, le site
+ * public retombe sur une image par défaut (voir apps/site/app/nos-sadaqas).
+ */
+export const sadaqas = sqliteTable(
+  "sadaqas",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    titre: text("titre").notNull(),
+    photoCheminR2: text("photo_chemin_r2"),
+    lienExterne: text("lien_externe"),
+    ordreAffichage: integer("ordre_affichage").notNull().default(0),
+    actif: integer("actif", { mode: "boolean" }).notNull().default(true),
+    creeLe: text("cree_le").notNull(),
+  },
+  (t) => [index("idx_sadaqas_ordre").on(t.ordreAffichage)]
+);
+
 /** Actualités publiées sur la page "Actualités" du site vitrine. */
 export const actualites = sqliteTable(
   "actualites",

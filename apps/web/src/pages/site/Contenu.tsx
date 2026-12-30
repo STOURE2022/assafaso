@@ -24,6 +24,15 @@ interface Realisation {
   actif: boolean;
 }
 
+interface Sadaqa {
+  id: number;
+  titre: string;
+  photoCheminR2: string | null;
+  lienExterne: string | null;
+  ordreAffichage: number;
+  actif: boolean;
+}
+
 interface Actualite {
   id: number;
   titre: string;
@@ -444,6 +453,231 @@ function OngletRealisations({ peutEcrire }: { peutEcrire: boolean }) {
           );
         })}
         {lignes && lignes.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-6 sm:col-span-2">Aucune réalisation pour l'instant.</div>}
+      </div>
+    </div>
+  );
+}
+
+function OngletSadaqas({ peutEcrire }: { peutEcrire: boolean }) {
+  const [lignes, setLignes] = useState<Sadaqa[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [titre, setTitre] = useState("");
+  const [lienExterne, setLienExterne] = useState("");
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [apercu, setApercu] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const [editionId, setEditionId] = useState<number | null>(null);
+  const [editionTitre, setEditionTitre] = useState("");
+  const [editionLien, setEditionLien] = useState("");
+  const [editionFichier, setEditionFichier] = useState<File | null>(null);
+  const [editionApercu, setEditionApercu] = useState<string | null>(null);
+  const [editionEnCours, setEditionEnCours] = useState(false);
+
+  function charger() {
+    api<{ resultats: Sadaqa[] }>("/site/sadaqas?tous=1").then((d) => setLignes(d.resultats)).catch((e) => setErreur(e instanceof ApiError ? e.message : "Erreur de chargement."));
+  }
+  useEffect(charger, []);
+
+  function choisirFichier(f: File | null) {
+    setFichier(f);
+    setApercu(f ? URL.createObjectURL(f) : null);
+  }
+
+  async function creer() {
+    if (!titre.trim()) return;
+    setEnCours(true);
+    try {
+      const photoCheminR2 = fichier ? await uploaderPhoto(fichier) : undefined;
+      await api("/site/sadaqas", {
+        method: "POST",
+        body: JSON.stringify({ titre, photoCheminR2, lienExterne: lienExterne.trim() || undefined }),
+      });
+      setOuvert(false);
+      setTitre("");
+      setLienExterne("");
+      choisirFichier(null);
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur d'enregistrement.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  async function basculer(s: Sadaqa) {
+    try {
+      await api(`/site/sadaqas/${s.id}`, { method: "PUT", body: JSON.stringify({ actif: !s.actif }) });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    }
+  }
+
+  async function supprimer(s: Sadaqa) {
+    if (!confirm(`Supprimer la sadaqa « ${s.titre} » ?`)) return;
+    try {
+      await api(`/site/sadaqas/${s.id}`, { method: "DELETE" });
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de suppression.");
+    }
+  }
+
+  function ouvrirEdition(s: Sadaqa) {
+    setEditionId(s.id);
+    setEditionTitre(s.titre);
+    setEditionLien(s.lienExterne ?? "");
+    setEditionFichier(null);
+    setEditionApercu(s.photoCheminR2 ? urlMedia(s.photoCheminR2) : null);
+  }
+
+  function annulerEdition() {
+    setEditionId(null);
+    setEditionFichier(null);
+    setEditionApercu(null);
+  }
+
+  function choisirFichierEdition(f: File | null) {
+    setEditionFichier(f);
+    setEditionApercu(f ? URL.createObjectURL(f) : editionApercu);
+  }
+
+  async function enregistrerEdition(s: Sadaqa) {
+    if (!editionTitre.trim()) return;
+    setEditionEnCours(true);
+    try {
+      const photoCheminR2 = editionFichier ? await uploaderPhoto(editionFichier) : undefined;
+      await api(`/site/sadaqas/${s.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          titre: editionTitre,
+          lienExterne: editionLien.trim() || null,
+          ...(photoCheminR2 ? { photoCheminR2 } : {}),
+        }),
+      });
+      annulerEdition();
+      charger();
+    } catch (e) {
+      setErreur(e instanceof ApiError ? e.message : "Erreur de modification.");
+    } finally {
+      setEditionEnCours(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {peutEcrire && <Button onClick={() => setOuvert((v) => !v)} className="w-fit">+ Nouvelle sadaqa</Button>}
+      <ErreurLigne erreur={erreur} />
+      {ouvert && (
+        <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-5 flex flex-col sm:flex-row gap-5">
+          <div className="flex flex-col items-center gap-2 flex-none">
+            {apercu ? (
+              <img src={apercu} alt="Aperçu" className="w-28 h-28 object-cover rounded-2xl" />
+            ) : (
+              <div className="w-28 h-28 rounded-2xl bg-[var(--color-surface-2)] border border-dashed border-[var(--color-border)] flex items-center justify-center text-xs text-[var(--color-text-muted)] text-center px-2">
+                Aperçu photo
+              </div>
+            )}
+            <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+              Choisir une photo
+              <input type="file" accept="image/*" onChange={(e) => choisirFichier(e.target.files?.[0] ?? null)} className="hidden" />
+            </label>
+          </div>
+          <div className="flex-1 flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Titre
+              <input value={titre} onChange={(e) => setTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Lien "En savoir plus" (facultatif)
+              <input
+                type="url"
+                placeholder="https://…"
+                value={lienExterne}
+                onChange={(e) => setLienExterne(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variante="secondaire" onClick={() => setOuvert(false)}>Annuler</Button>
+              <Button onClick={creer} disabled={!titre.trim() || enCours}>Créer</Button>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {(lignes ?? []).map((s) => {
+          if (editionId === s.id) {
+            return (
+              <div key={s.id} className="bg-[var(--color-surface)] border border-[var(--color-primary)] rounded-2xl p-4 flex flex-col sm:flex-row gap-4 sm:col-span-2">
+                <div className="flex flex-col items-center gap-2 flex-none">
+                  {editionApercu ? (
+                    <img src={editionApercu} alt="Aperçu" className="w-24 h-24 object-cover rounded-2xl" />
+                  ) : (
+                    <div className="w-24 h-24 rounded-2xl bg-[var(--color-surface-2)] flex items-center justify-center text-2xl">🤲</div>
+                  )}
+                  <label className="text-xs font-bold text-[var(--color-primary)] cursor-pointer">
+                    Changer la photo
+                    <input type="file" accept="image/*" onChange={(e) => choisirFichierEdition(e.target.files?.[0] ?? null)} className="hidden" />
+                  </label>
+                </div>
+                <div className="flex-1 flex flex-col gap-3">
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Titre
+                    <input value={editionTitre} onChange={(e) => setEditionTitre(e.target.value)} className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                    Lien "En savoir plus" (facultatif)
+                    <input
+                      type="url"
+                      placeholder="https://…"
+                      value={editionLien}
+                      onChange={(e) => setEditionLien(e.target.value)}
+                      className="px-3 py-2 rounded-lg border border-[var(--color-border)] text-sm"
+                    />
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    <Button variante="secondaire" onClick={annulerEdition}>Annuler</Button>
+                    <Button onClick={() => enregistrerEdition(s)} disabled={!editionTitre.trim() || editionEnCours}>Enregistrer</Button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          return (
+            <div key={s.id} className={`bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden flex gap-3 transition-opacity ${s.actif ? "" : "opacity-60"}`}>
+              {s.photoCheminR2 ? (
+                <img src={urlMedia(s.photoCheminR2)} alt={s.titre} className="w-24 h-auto object-cover flex-none" />
+              ) : (
+                <div className="w-24 flex-none bg-[var(--color-surface-2)] flex items-center justify-center text-2xl">🤲</div>
+              )}
+              <div className="py-3 pr-3 flex-1 min-w-0">
+                <div className="font-bold text-sm">{s.titre}</div>
+                {s.lienExterne && (
+                  <a href={s.lienExterne} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-[var(--color-primary)] mt-1 inline-block">
+                    🔗 Lien "En savoir plus"
+                  </a>
+                )}
+              </div>
+              {peutEcrire && (
+                <div className="flex flex-col gap-1.5 flex-none py-3 pr-3 justify-center">
+                  <button onClick={() => ouvrirEdition(s)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Modifier
+                  </button>
+                  <button onClick={() => basculer(s)} className="bg-transparent border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    {s.actif ? "Masquer" : "Publier"}
+                  </button>
+                  <button onClick={() => supprimer(s)} className="bg-transparent border border-[var(--color-border)] text-[var(--color-danger)] rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer whitespace-nowrap">
+                    Supprimer
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {lignes && lignes.length === 0 && <div className="text-sm text-[var(--color-text-muted)] text-center py-6 sm:col-span-2">Aucune sadaqa pour l'instant.</div>}
       </div>
     </div>
   );
@@ -1115,7 +1349,7 @@ function OngletAccueil({ peutEcrire }: { peutEcrire: boolean }) {
 }
 
 export function Contenu({ utilisateur }: { utilisateur: Utilisateur }) {
-  const [onglet, setOnglet] = useState<"accueil" | "missions" | "realisations" | "actualites">("missions");
+  const [onglet, setOnglet] = useState<"accueil" | "missions" | "realisations" | "sadaqas" | "actualites">("missions");
   const peutEcrire = utilisateur.role === "admin_web" || utilisateur.role === "Administrateur";
 
   return (
@@ -1123,18 +1357,20 @@ export function Contenu({ utilisateur }: { utilisateur: Utilisateur }) {
       <div>
         <h1 className="text-2xl font-extrabold m-0">📰 Contenu du site</h1>
         <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-lg">
-          Page d&apos;accueil, missions, réalisations et actualités affichées sur le site public ASOFASO.
+          Page d&apos;accueil, missions, réalisations, sadaqas et actualités affichées sur le site public ASOFASO.
         </p>
       </div>
       <div className="flex gap-2 flex-wrap">
         <Onglet titre="🏠 Page d'accueil" actif={onglet === "accueil"} onClick={() => setOnglet("accueil")} />
         <Onglet titre="🎯 Missions" actif={onglet === "missions"} onClick={() => setOnglet("missions")} />
         <Onglet titre="🏆 Réalisations" actif={onglet === "realisations"} onClick={() => setOnglet("realisations")} />
+        <Onglet titre="🤲 Sadaqas" actif={onglet === "sadaqas"} onClick={() => setOnglet("sadaqas")} />
         <Onglet titre="📣 Actualités" actif={onglet === "actualites"} onClick={() => setOnglet("actualites")} />
       </div>
       {onglet === "accueil" && <OngletAccueil peutEcrire={peutEcrire} />}
       {onglet === "missions" && <OngletMissions peutEcrire={peutEcrire} />}
       {onglet === "realisations" && <OngletRealisations peutEcrire={peutEcrire} />}
+      {onglet === "sadaqas" && <OngletSadaqas peutEcrire={peutEcrire} />}
       {onglet === "actualites" && <OngletActualites peutEcrire={peutEcrire} />}
     </div>
   );

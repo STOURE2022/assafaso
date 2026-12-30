@@ -24,6 +24,14 @@ export interface Realisation {
   ordreAffichage: number;
 }
 
+export interface Sadaqa {
+  id: number;
+  titre: string;
+  photoCheminR2: string | null;
+  lienExterne: string | null;
+  ordreAffichage: number;
+}
+
 export interface Actualite {
   id: number;
   titre: string;
