@@ -100,7 +100,7 @@ export default async function Accueil() {
                             <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-brand-gold">
                               Siège · Noisiel (France)
                             </span>
-                            <span className="text-xs text-white/80">3 Cours de Luzard</span>
+                            <span className="text-xs text-white/80">3 Cours du Luzard</span>
                           </div>
 
                           {!photoAccueil && (

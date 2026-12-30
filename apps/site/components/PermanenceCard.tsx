@@ -19,7 +19,7 @@ function telechargerIcs(date: Date) {
     `DTSTART:${yyyy}${mm}${dd}T090000`,
     `DTEND:${yyyy}${mm}${dd}T180000`,
     "SUMMARY:Permanence mensuelle ASOFASO",
-    "LOCATION:3 Cours de Luzard, Noisiel, FRANCE (chez M. TRAORE)",
+    "LOCATION:3 Cours du Luzard, Noisiel, FRANCE (chez M. TRAORE)",
     "DESCRIPTION:Permanence mensuelle de l'Association de Solidarité Familiale Soutra (ASOFASO). Contact : soutraasofaso@gmail.com",
     "END:VEVENT",
     "END:VCALENDAR",
@@ -54,7 +54,7 @@ export function PermanenceCard() {
       </div>
       <p className="text-xs text-white/80">Prochaine ouverture mensuelle calculée :</p>
       <p className="font-editorial text-xl font-semibold text-white">{texteDate ?? "Calcul…"}</p>
-      <p className="text-xs text-white/80">De 09h00 à 18h00 · 3 Cours de Luzard, Noisiel</p>
+      <p className="text-xs text-white/80">De 09h00 à 18h00 · 3 Cours du Luzard, Noisiel</p>
       <button
         type="button"
         onClick={() => date && telechargerIcs(date)}

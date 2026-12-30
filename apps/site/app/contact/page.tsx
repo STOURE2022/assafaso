@@ -29,7 +29,7 @@ export default async function Contact() {
                     <MapPin className="w-5 h-5 text-brand-secondary shrink-0 mt-0.5" />
                     <div>
                       <p className="font-heading font-semibold text-brand-deep">Adresse du siège</p>
-                      <p>3 Cours de Luzard, Noisiel, FRANCE<br /><span className="text-xs text-brand-text/80">(Chez M. TRAORE)</span></p>
+                      <p>3 Cours du Luzard, Noisiel, FRANCE<br /><span className="text-xs text-brand-text/80">(Chez M. TRAORE)</span></p>
                     </div>
                   </li>
                   <li className="flex items-start gap-3">
@@ -90,7 +90,7 @@ export default async function Contact() {
 
       <div className="rounded-2xl overflow-hidden border border-brand-cream max-w-7xl mx-4 sm:mx-6 lg:mx-auto mb-16">
         <iframe
-          title="Localisation du siège ASOFASO — 3 Cours de Luzard, Noisiel"
+          title="Localisation du siège ASOFASO — 3 Cours du Luzard, Noisiel"
           src="https://www.google.com/maps?q=3+Cours+de+Luzard,+77186+Noisiel,+France&output=embed"
           width="100%"
           height="360"

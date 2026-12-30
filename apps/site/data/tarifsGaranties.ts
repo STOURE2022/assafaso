@@ -115,7 +115,7 @@ export const tarifsGaranties = {
     {
       periode: "Après 6 mois d'adhésion",
       intervenant: "ASOFASO",
-      detail: "Inhumation en France (4 000 €) ou rapatriement du corps (4 000 €) et aide financière aux familles (1 000 €).",
+      detail: "Aide financière aux familles (1 000 €).",
     },
     {
       periode: "Après le délai de carence de 190 jours",

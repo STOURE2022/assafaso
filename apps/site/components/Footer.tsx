@@ -63,7 +63,7 @@ export async function Footer() {
             <ul className="space-y-3 text-sm text-white/85">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-brand-gold shrink-0 mt-0.5" />
-                <span>3 Cours de Luzard, Noisiel, France (chez M. TRAORE)</span>
+                <span>3 Cours du Luzard, Noisiel, France (chez M. TRAORE)</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-brand-gold shrink-0" />
