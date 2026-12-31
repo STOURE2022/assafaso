@@ -88,24 +88,19 @@ export async function Footer() {
         <div className="mt-8 pt-6 border-t border-white/15">
           <p className="flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-widest text-brand-gold mb-3">
             <Siren className="w-4 h-4" />
-            <span>Cellule de veille — {celluleDeVeille.disponibilite}</span>
+            <span>Cellule de veille, {celluleDeVeille.disponibilite}</span>
           </p>
           <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-white/85">
             {celluleDeVeille.contacts.map((contact) => (
               <a key={contact.telHref} href={contact.telHref} className="hover:text-white underline">
-                {contact.nom} — {contact.telAffiche}
+                {contact.nom}, {contact.telAffiche}
               </a>
             ))}
           </div>
         </div>
 
-        <div className="mt-12 pt-8 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/75">
+        <div className="mt-12 pt-8 border-t border-white/15 flex flex-col sm:flex-row items-center justify-center gap-4 text-xs text-white/75">
           <p>© {new Date().getFullYear()} ASOFASO (Association de Solidarité Familiale Soutra). Tous droits réservés.</p>
-          <div className="flex items-center gap-5">
-            <a href="https://www.asofaso.fr/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
-              Site d&apos;origine
-            </a>
-          </div>
         </div>
       </div>
     </footer>
