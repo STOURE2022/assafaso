@@ -63,7 +63,7 @@ export default async function Contact() {
                 <div className="flex items-center gap-2.5">
                   <Siren className="w-5 h-5 text-brand-gold" />
                   <h2 className="font-heading font-bold text-sm uppercase tracking-wider text-brand-gold">
-                    Cellule de veille — {celluleDeVeille.disponibilite}
+                    Cellule de veille, {celluleDeVeille.disponibilite}
                   </h2>
                 </div>
                 <p className="text-sm text-white/85 leading-relaxed">
@@ -74,7 +74,7 @@ export default async function Contact() {
                   {celluleDeVeille.contacts.map((contact) => (
                     <a key={contact.telHref} href={contact.telHref} className="flex items-center gap-2.5 hover:text-brand-gold transition">
                       <Phone className="w-4 h-4 text-brand-gold shrink-0" />
-                      <span>{contact.nom} — {contact.telAffiche}</span>
+                      <span>{contact.nom}, {contact.telAffiche}</span>
                     </a>
                   ))}
                 </div>
@@ -90,7 +90,7 @@ export default async function Contact() {
 
       <div className="rounded-2xl overflow-hidden border border-brand-cream max-w-7xl mx-4 sm:mx-6 lg:mx-auto mb-16">
         <iframe
-          title="Localisation du siège ASOFASO — 3 Cours du Luzard, Noisiel"
+          title="Localisation du siège ASOFASO, 3 Cours du Luzard, Noisiel"
           src="https://www.google.com/maps?q=3+Cours+de+Luzard,+77186+Noisiel,+France&output=embed"
           width="100%"
           height="360"

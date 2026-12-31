@@ -196,7 +196,7 @@ export default async function Accueil() {
               </div>
               <div>
                 <h2 className="font-heading font-bold text-brand-deep">
-                  Cellule de veille — {celluleDeVeille.disponibilite}
+                  Cellule de veille, {celluleDeVeille.disponibilite}
                 </h2>
                 <p className="text-sm text-brand-text mt-1 leading-relaxed max-w-xl">
                   En cas de décès d&apos;un adhérent, en France ou hors de France, une cellule de veille apporte un
@@ -208,7 +208,7 @@ export default async function Accueil() {
               {celluleDeVeille.contacts.map((contact) => (
                 <a key={contact.telHref} href={contact.telHref} className="inline-flex items-center gap-2 text-sm font-heading font-semibold text-brand-deep hover:text-brand-secondary transition no-underline">
                   <Phone className="w-4 h-4 text-brand-gold" />
-                  <span>{contact.nom} — {contact.telAffiche}</span>
+                  <span>{contact.nom}, {contact.telAffiche}</span>
                 </a>
               ))}
               <Link href="/adhesion-et-garanties" className="inline-flex items-center gap-2 text-xs font-heading font-semibold uppercase tracking-wider text-brand-secondary hover:text-brand-deep transition no-underline mt-1">

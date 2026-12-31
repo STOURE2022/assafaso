@@ -42,7 +42,7 @@ function SectionTexte({ texte }: { texte: TexteOfficiel }) {
         <div className="space-y-1.5">
           <h2 className="font-editorial font-semibold text-2xl sm:text-3xl text-brand-deep">{texte.titre}</h2>
           <p className="text-sm text-brand-text/90">
-            {texte.mention} — {texte.lieu}, le {texte.adopteLe}.
+            {texte.mention}, {texte.lieu}, le {texte.adopteLe}.
           </p>
         </div>
       </div>
@@ -74,7 +74,7 @@ function SectionTexte({ texte }: { texte: TexteOfficiel }) {
                 <article key={`${titre.numero}-${article.numero}-${article.titre ?? ""}`} className="space-y-2.5 pt-4">
                   <h3 className="font-heading font-bold text-sm text-brand-deep">
                     {article.numero}
-                    {article.titre ? ` — ${article.titre}` : ""}
+                    {article.titre ? `, ${article.titre}` : ""}
                   </h3>
                   {article.blocs.map((bloc, i) => (
                     <RenduBloc key={i} bloc={bloc} />

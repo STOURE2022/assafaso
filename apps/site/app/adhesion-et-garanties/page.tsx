@@ -33,7 +33,7 @@ export default async function AdhesionEtGaranties() {
           <Reveal className="space-y-6">
             <div className="flex items-center gap-3">
               <Euro className="w-5 h-5 text-brand-gold" />
-              <h2 className="font-editorial font-semibold text-2xl sm:text-3xl text-brand-deep">Frais d&apos;adhésion et cotisation — ASOFASO</h2>
+              <h2 className="font-editorial font-semibold text-2xl sm:text-3xl text-brand-deep">Frais d&apos;adhésion et cotisation, ASOFASO</h2>
             </div>
             <div className="overflow-x-auto rounded-2xl border border-brand-cream">
               <table className="w-full text-sm text-left min-w-[560px]">
@@ -72,7 +72,7 @@ export default async function AdhesionEtGaranties() {
                 <div className="flex items-center gap-2.5">
                   <Siren className="w-5 h-5 text-brand-gold" />
                   <span className="text-xs font-heading font-semibold uppercase tracking-widest text-brand-gold">
-                    Cellule de veille — {celluleDeVeille.disponibilite}
+                    Cellule de veille, {celluleDeVeille.disponibilite}
                   </span>
                 </div>
                 <h2 className="font-editorial font-semibold text-2xl sm:text-3xl">En cas de décès d&apos;un adhérent, en France ou hors de France</h2>
@@ -211,7 +211,7 @@ export default async function AdhesionEtGaranties() {
                         <th className="px-5 py-3 bg-[#FDE8CC]">Plafond billet</th>
                         <th className="px-5 py-3 bg-[#FDE8CC]">Aide aux familles</th>
                         <th className="px-5 py-3 bg-[#FDE8CC]">Assistance financière (décès pays d&apos;origine)</th>
-                        <th className="px-5 py-3 bg-[#D9ECF7]">ASOFASO — toute situation (à partir de 6 mois d&apos;ancienneté)</th>
+                        <th className="px-5 py-3 bg-[#D9ECF7]">ASOFASO, toute situation (à partir de 6 mois d&apos;ancienneté)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-brand-cream">
@@ -240,7 +240,7 @@ export default async function AdhesionEtGaranties() {
               <h2 className="font-editorial font-semibold text-2xl sm:text-3xl text-brand-deep">Comment s&apos;articulent les deux garanties ?</h2>
             </div>
             <p className="text-xs sm:text-sm text-brand-text/90 italic max-w-3xl">
-              Lecture de synthèse établie par recoupement des informations ci-dessus, à titre pédagogique — elle ne
+              Lecture de synthèse établie par recoupement des informations ci-dessus, à titre pédagogique, elle ne
               remplace pas et ne constitue pas une clause officielle du règlement.
             </p>
             <div className="space-y-3">
@@ -251,7 +251,7 @@ export default async function AdhesionEtGaranties() {
                   </div>
                   <div>
                     <p className="font-heading font-semibold text-sm text-brand-deep">
-                      {etape.periode} — <span className="text-brand-secondary">{etape.intervenant}</span>
+                      {etape.periode}, <span className="text-brand-secondary">{etape.intervenant}</span>
                     </p>
                     <p className="text-sm text-brand-text mt-1 leading-relaxed">{etape.detail}</p>
                   </div>

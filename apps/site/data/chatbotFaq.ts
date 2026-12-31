@@ -22,14 +22,14 @@ export const chatbotFaq: EntreeFaq[] = [
     id: "remerciement",
     question: "Merci",
     motsCles: ["merci", "au revoir", "parfait merci", "super merci"],
-    reponse: "Avec plaisir ! N'hésitez pas si vous avez d'autres questions, ou contactez-nous directement sur WhatsApp depuis la page Adhésion.",
+    reponse: "Avec plaisir. Si vous avez d'autres questions, vous pouvez aussi nous contacter directement sur WhatsApp depuis la page Adhésion.",
   },
   {
     id: "qui-es-tu",
     question: "Qui es-tu ?",
     motsCles: ["qui es tu", "tu es qui", "es tu un robot", "chatbot", "assistant virtuel"],
     reponse:
-      "Je suis l'assistant du site ASOFASO. Je réponds à partir des informations officielles de l'association (adhésion, tarifs, garanties, sadaqas, contact) — pour toute démarche personnelle, l'équipe ASOFASO reste votre meilleur interlocuteur.",
+      "Je suis l'assistant du site ASOFASO. Je réponds à partir des informations officielles de l'association (adhésion, tarifs, garanties, sadaqas, contact), pour toute démarche personnelle, l'équipe ASOFASO reste votre meilleur interlocuteur.",
   },
   {
     id: "frais-adhesion",
@@ -192,13 +192,13 @@ export const chatbotFaq: EntreeFaq[] = [
       "litige",
     ],
     reponse:
-      "Siège social (statuts, art. 4) : 3 cours du Luzard, 77186 Noisiel (France) — l'association intervient partout en France où cela est nécessaire. E-mail : soutraasofaso@gmail.com. Téléphones : +33 7 54 20 51 61 et +33 6 66 31 53 40. Permanence le dernier samedi du mois, de 09h à 18h.",
+      "Siège social (statuts, art. 4) : 3 cours du Luzard, 77186 Noisiel (France), l'association intervient partout en France où cela est nécessaire. E-mail : soutraasofaso@gmail.com. Téléphones : +33 7 54 20 51 61 et +33 6 66 31 53 40. Permanence le dernier samedi du mois, de 09h à 18h.",
   },
   {
     id: "soutenir",
     question: "Comment soutenir l'association ?",
     motsCles: ["soutenir", "don", "iban", "legs", "faire un don"],
-    reponse: "Vous pouvez soutenir ASOFASO par cotisation, don, legs ou souscription volontaire — les coordonnées bancaires (IBAN) sont sur la page « Nous soutenir ».",
+    reponse: "Vous pouvez soutenir ASOFASO par cotisation, don, legs ou souscription volontaire, les coordonnées bancaires (IBAN) sont sur la page « Nous soutenir ».",
   },
   {
     id: "espace-membres",
@@ -217,7 +217,7 @@ export const chatbotFaq: EntreeFaq[] = [
       "mon espace",
     ],
     reponse:
-      "L'espace membres est accessible via le bouton « Espace membres » en haut du site. Une fois connecté(e), vous pouvez suivre vos cotisations, télécharger vos reçus de paiement et envoyer une demande de mise à jour de vos coordonnées — l'équipe ASOFASO gère ensuite votre dossier.",
+      "L'espace membres est accessible via le bouton « Espace membres » en haut du site. Une fois connecté(e), vous pouvez suivre vos cotisations, télécharger vos reçus de paiement et envoyer une demande de mise à jour de vos coordonnées, l'équipe ASOFASO gère ensuite votre dossier.",
   },
   {
     id: "recu-paiement",
@@ -237,7 +237,7 @@ export const chatbotFaq: EntreeFaq[] = [
       "changer de telephone",
       "changer d email",
     ],
-    reponse: `Connectez-vous à votre « Espace membres » pour envoyer une demande de mise à jour de vos coordonnées (adresse, téléphone, e-mail) — elle est ensuite validée par l'équipe ASOFASO. Rappel : tout changement de situation doit être signalé sous ${asofaso.declarationChangementSituationJours} jours.`,
+    reponse: `Connectez-vous à votre « Espace membres » pour envoyer une demande de mise à jour de vos coordonnées (adresse, téléphone, e-mail), elle est ensuite validée par l'équipe ASOFASO. Rappel : tout changement de situation doit être signalé sous ${asofaso.declarationChangementSituationJours} jours.`,
   },
   {
     id: "resiliation",
@@ -256,7 +256,7 @@ export const chatbotFaq: EntreeFaq[] = [
       "duree de l adhesion",
     ],
     reponse:
-      "L'adhésion n'a pas de durée limite : elle se poursuit tant que les cotisations sont à jour, jusqu'à démission, exclusion ou décès. Pour démissionner (règlement intérieur, art. 3 ; statuts, art. 8), vous devez en informer le (la) président(e) du bureau exécutif, être à jour de vos cotisations et honorer vos autres engagements ; la démission doit parvenir au bureau exécutif entre 15 et 30 jours avant l'assemblée générale ordinaire. Les cotisations déjà versées ne sont pas remboursées. Il n'y a pas de démarche en ligne — contactez directement l'équipe ASOFASO (e-mail, téléphone ou permanence mensuelle).",
+      "L'adhésion n'a pas de durée limite : elle se poursuit tant que les cotisations sont à jour, jusqu'à démission, exclusion ou décès. Pour démissionner (règlement intérieur, art. 3 ; statuts, art. 8), vous devez en informer le (la) président(e) du bureau exécutif, être à jour de vos cotisations et honorer vos autres engagements ; la démission doit parvenir au bureau exécutif entre 15 et 30 jours avant l'assemblée générale ordinaire. Les cotisations déjà versées ne sont pas remboursées. Il n'y a pas de démarche en ligne, contactez directement l'équipe ASOFASO (e-mail, téléphone ou permanence mensuelle).",
   },
   {
     id: "regle-21-ans",
@@ -303,7 +303,7 @@ export const chatbotFaq: EntreeFaq[] = [
     id: "changement-formule",
     question: "Comment changer de formule (individuel ↔ famille) ?",
     motsCles: ["changer de formule", "passer en formule famille", "passer en formule individuelle", "ajouter une personne a charge", "retirer une personne a charge"],
-    reponse: "Un changement de formule (Individuel ↔ Famille) ou l'ajout/retrait d'une personne à charge est traité par l'équipe ASOFASO — contactez-la directement pour effectuer la démarche.",
+    reponse: "Un changement de formule (Individuel ↔ Famille) ou l'ajout/retrait d'une personne à charge est traité par l'équipe ASOFASO, contactez-la directement pour effectuer la démarche.",
   },
   {
     id: "dirigeants",
@@ -334,7 +334,7 @@ export const chatbotFaq: EntreeFaq[] = [
     question: "Quels moyens de paiement acceptez-vous pour la cotisation ?",
     motsCles: ["moyen de paiement", "moyens de paiement", "payer par carte", "payer par virement", "mode de paiement", "payer par cheque", "payer en especes"],
     reponse:
-      "Les cotisations peuvent être réglées par virement, carte, chèque ou Wero. Le virement reste le moyen le plus simple pour un rapprochement automatique — les coordonnées bancaires (IBAN) sont sur la page « Nous soutenir ». Pour tout autre moyen, contactez directement l'équipe ASOFASO.",
+      "Les cotisations peuvent être réglées par virement, carte, chèque ou Wero. Le virement reste le moyen le plus simple pour un rapprochement automatique, les coordonnées bancaires (IBAN) sont sur la page « Nous soutenir ». Pour tout autre moyen, contactez directement l'équipe ASOFASO.",
   },
   {
     id: "actualites-realisations",
